@@ -3,6 +3,10 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## [2.7] — 2026-11-29
+- **العربية:** إضافة `av@sr.edu.sa` مشرفاً (إضافة القاعات وتعديلها، رفع الصور والملفات، وعرض بيانات دخول الأجهزة مع تسجيل كل عرض).
+- **English:** Added `av@sr.edu.sa` as an admin (add/edit rooms, upload photos and files, view device credentials, each reveal logged).
+
 ## [2.6] — 2026-11-29
 **العربية — بيانات الدخول للأجهزة، صور متعددة، وملفات PDF**
 - حقول جديدة لكل جهاز: **MAC Address · User Name · Password**.
