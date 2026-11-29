@@ -41,6 +41,8 @@
     </div>
     <div class="who">
       <div id="who-email">—</div>
+      <div id="who-role" class="rolechip"></div>
+      <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
     </div>
   </div>
 </header>
@@ -98,7 +100,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v2.8</span>
+    <span class="vbadge">Digital Rooms Platform · v2.9</span>
   </div>
 </footer>
 
@@ -181,6 +183,37 @@
           <button type="button" class="btn btn-secondary" data-close="formModal">إلغاء</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Panel -->
+<div class="modal-bg" id="usersModal">
+  <div class="modal" style="max-width:900px">
+    <div class="mhead sru-tech-bg">
+      <h2>لوحة الصلاحيات — Admin Panel</h2>
+      <button class="x" data-close="usersModal" aria-label="إغلاق">×</button>
+    </div>
+    <div class="mbody">
+      <table class="rtable roles-legend">
+        <thead><tr><th scope="col">الدور</th><th scope="col">عرض القاعات</th><th scope="col">إضافة/تعديل ورفع ملفات</th><th scope="col">بيانات دخول الأجهزة</th><th scope="col">إدارة المستخدمين</th></tr></thead>
+        <tbody>
+          <tr><td><b>مطّلع</b> <span class="muted">(افتراضي لكل @sr.edu.sa)</span></td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+          <tr><td><b>محرّر</b></td><td>✓</td><td>✓</td><td>—</td><td>—</td></tr>
+          <tr><td><b>فنّي</b></td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+          <tr><td><b>مدير</b></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        </tbody>
+      </table>
+      <form id="userForm" class="userform">
+        <div class="field"><label for="uEmail">البريد الجامعي</label><input id="uEmail" type="email" dir="ltr" placeholder="name@sr.edu.sa" required></div>
+        <div class="field"><label for="uRole">الدور</label>
+          <select id="uRole"><option value="editor">محرّر</option><option value="tech">فنّي</option><option value="admin">مدير</option><option value="viewer">مطّلع</option></select></div>
+        <div class="field"><label for="uNote">ملاحظة</label><input id="uNote" placeholder="مثال: فريق الدعم الفني — Part 4"></div>
+        <button type="submit" class="btn btn-primary">إضافة / تحديث</button>
+      </form>
+      <div class="twrap"><table class="rtable"><thead><tr><th scope="col">المستخدم</th><th scope="col">الدور</th><th scope="col">ملاحظة</th><th scope="col">آخر تعديل</th><th scope="col"><span class="vh">إجراء</span></th></tr></thead>
+        <tbody id="usersBody"></tbody></table></div>
+      <p class="hint">كل تغيير في الصلاحيات يُسجَّل في AccessLog. حساب مالك المنصة مقفل ولا يمكن تعديله أو حذفه.</p>
     </div>
   </div>
 </div>

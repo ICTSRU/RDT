@@ -1,6 +1,6 @@
 /*  SRU Rooms Digital Twin — Apps Script (same-origin HtmlService app)
     منصة القاعات الرقمية — خادم وواجهة بنفس الأصل
-    Version: 2.8
+    Version: 2.9
     Hosting : the app is SERVED by this Apps Script (doGet -> HtmlService),
               so the browser <-> server calls use google.script.run (NO CORS,
               NO anonymous access needed).
@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION     = '2.8';
+var APP_VERSION     = '2.9';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -42,10 +42,30 @@ function currentUser_(){
   if(!email || email.split('@')[1] !== ALLOWED_DOMAIN) return null;
   return email;
 }
-function isAdmin_(email){
-  email = (email||'').toLowerCase();
-  return ADMIN_EMAILS.map(function(a){return a.toLowerCase();}).indexOf(email) !== -1;
+// ---- roles & permissions (Admin Panel) ----------------------
+// viewer = every @sr.edu.sa user (default) · editor = add/edit rooms + uploads
+// tech = editor + device credentials · admin = everything + manage users
+var OWNER_EMAILS = ['m.elmahdy@sr.edu.sa'];               // always admin, cannot be removed
+var ROLES = { viewer:{edit:false,creds:false,users:false}, editor:{edit:true,creds:false,users:false},
+              tech:{edit:true,creds:true,users:false},     admin:{edit:true,creds:true,users:true} };
+var USER_COLS = ['Email','Role','Note','AddedBy','AddedAt'];
+function usersSheet_(){
+  var sh = sheet_('Users', USER_COLS);
+  if(sh.getLastRow() < 2){                                  // first run: carry over the former admin list
+    ADMIN_EMAILS.forEach(function(e){ sh.appendRow([e.toLowerCase(), 'admin', 'نُقل من قائمة المشرفين السابقة', 'system', nowStr_()]); });
+  }
+  return sh;
 }
+function usersMap_(){
+  var v = usersSheet_().getDataRange().getValues(), m = {};
+  for(var i=1;i<v.length;i++){ var e = String(v[i][0]||'').trim().toLowerCase(); if(!e) continue;
+    m[e] = { row:i+1, email:e, role:ROLES[v[i][1]] ? String(v[i][1]) : 'viewer', note:String(v[i][2]||''), addedBy:String(v[i][3]||''), addedAt:String(v[i][4]||'') }; }
+  return m;
+}
+function isOwner_(email){ return OWNER_EMAILS.indexOf((email||'').toLowerCase()) !== -1; }
+function roleOf_(email){ email=(email||'').toLowerCase(); if(isOwner_(email)) return 'admin'; var u = usersMap_()[email]; return u ? u.role : 'viewer'; }
+function can_(email, perm){ return !!ROLES[roleOf_(email)][perm]; }
+function isAdmin_(email){ return can_(email, 'users'); }   // kept for older call sites
 
 // ---- floor rule: first digit of the room number -> floor ----
 // 1 = الأرضي · 2 = الأول · 3 = الثاني · 4 = الثالث   (e.g. "(3254)" -> الثاني)
@@ -102,28 +122,28 @@ function getBootstrap(){
   if(!email) return { ok:false, error:'unauthorized' };
   logAccess_(email, 'Login');
   var migration = null;
-  if(isAdmin_(email)){
+  if(can_(email,'edit')){
     try { var m = runMigrations_(email); if(m) migration = { changed: m.changed }; }
     catch(err){ migration = { error: String(err) }; }
   }
-  var admin = isAdmin_(email);
-  return { ok:true, email:email, isAdmin:admin, version:APP_VERSION,
+  var role = roleOf_(email), perms = ROLES[role];
+  return { ok:true, email:email, role:role, perms:perms, isAdmin:perms.edit, version:APP_VERSION,
            rooms:listRooms_(), migration:migration,
-           creds: admin ? credMeta_() : {} };     // user names + "has password" flags only, never passwords
+           creds: perms.creds ? credMeta_() : {} };     // user names + "has password" flags only, never passwords
 }
 function saveRoomSvc(room){
   var email = currentUser_();
   if(!email) return { ok:false, error:'unauthorized' };
-  if(!isAdmin_(email)) return { ok:false, error:'forbidden' };
-  var saved = saveRoom_(room, email);
+  if(!can_(email,'edit')) return { ok:false, error:'forbidden' };
+  var saved = saveRoom_(room, email, can_(email,'creds'));
   logAccess_(email, 'SaveRoom:'+saved.RoomID);
-  return { ok:true, room:saved, creds:credMeta_() };
+  return { ok:true, room:saved, creds: can_(email,'creds') ? credMeta_() : {} };
 }
 // One password on demand, admin only; every reveal is written to AccessLog.
 function getDeviceCredentialSvc(roomId, deviceId){
   var email = currentUser_();
   if(!email) return { ok:false, error:'unauthorized' };
-  if(!isAdmin_(email)) return { ok:false, error:'forbidden' };
+  if(!can_(email,'creds')){ logAccess_(email, 'RevealCredDenied:' + roomId + '/' + deviceId); return { ok:false, error:'forbidden' }; }
   var c = credMap_()[roomId + '|' + deviceId];
   logAccess_(email, 'RevealCred:' + roomId + '/' + deviceId);
   if(!c) return { ok:true, password:'' };
@@ -133,12 +153,43 @@ function getDeviceCredentialSvc(roomId, deviceId){
 function uploadFileSvc(roomId, filename, mimeType, dataBase64){
   var email = currentUser_();
   if(!email) return { ok:false, error:'unauthorized' };
-  if(!isAdmin_(email)) return { ok:false, error:'forbidden' };
+  if(!can_(email,'edit')) return { ok:false, error:'forbidden' };
   if(mimeType !== 'application/pdf') return { ok:false, error:'type' };
   var folder = PHOTO_FOLDER_ID ? DriveApp.getFolderById(PHOTO_FOLDER_ID) : DriveApp.getRootFolder();
   var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(dataBase64), mimeType, (roomId||'room') + '_' + filename));
   try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
   return { ok:true, file:{ name:filename, url:'https://drive.google.com/file/d/' + file.getId() + '/view' } };
+}
+
+// ---- Admin Panel API (admin role only) ---------------------
+function listUsersSvc(){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  var m = usersMap_(), list = Object.keys(m).map(function(k){ var u=m[k]; return {email:u.email, role:u.role, note:u.note, addedBy:u.addedBy, addedAt:u.addedAt, owner:isOwner_(u.email)}; });
+  OWNER_EMAILS.forEach(function(o){ if(!m[o]) list.unshift({email:o, role:'admin', note:'مالك المنصة', addedBy:'system', addedAt:'', owner:true}); });
+  return { ok:true, users:list, me:email };
+}
+function saveUserSvc(target, role, note){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  target = String(target||'').trim().toLowerCase(); note = String(note||'').slice(0,200);
+  if(!/^[a-z0-9._%+-]+@/.test(target) || target.split('@')[1] !== ALLOWED_DOMAIN) return { ok:false, error:'domain' };
+  if(!ROLES[role]) return { ok:false, error:'role' };
+  if(isOwner_(target)) return { ok:false, error:'owner' };
+  var sh = usersSheet_(), m = usersMap_(), cur = m[target];
+  if(cur){ sh.getRange(cur.row, 2, 1, 4).setValues([[role, note, email, nowStr_()]]); }
+  else   { sh.appendRow([target, role, note, email, nowStr_()]); }
+  logAccess_(email, 'SetRole:' + target + '=' + role);
+  return listUsersSvc();
+}
+function removeUserSvc(target){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  target = String(target||'').trim().toLowerCase();
+  if(isOwner_(target)) return { ok:false, error:'owner' };
+  var cur = usersMap_()[target]; if(cur) usersSheet_().deleteRow(cur.row);
+  logAccess_(email, 'RemoveUser:' + target);
+  return listUsersSvc();
 }
 
 // ---- device credentials ------------------------------------
@@ -153,7 +204,7 @@ function credMeta_(){ var m = credMap_(), out = {}; Object.keys(m).forEach(funct
 // Pulls user name / password out of every device before Devices is written,
 // upserts them into DeviceCredentials (empty password = keep the stored one),
 // and deletes the credentials of devices removed from the room.
-function splitCreds_(room, email){
+function splitCreds_(room, email, allowCreds){
   var devs; try { devs = JSON.parse(room.Devices || '[]'); } catch(e){ return; }
   if(!Array.isArray(devs)) return;
   var sh = credSheet_(), m = credMap_(), keep = {};
@@ -166,6 +217,7 @@ function splitCreds_(room, email){
     used[d.did] = 2;
     var key = room.RoomID + '|' + d.did; keep[key] = 1;
     var u = d.username, pw = d.password; delete d.username; delete d.password;
+    if(!allowCreds){ u = undefined; pw = undefined; }   // editors cannot set or change credentials
     var cur = m[key];
     if(cur){
       var changed = false;
@@ -184,7 +236,7 @@ function splitCreds_(room, email){
 function uploadPhotoSvc(roomId, filename, mimeType, dataBase64){
   var email = currentUser_();
   if(!email) return { ok:false, error:'unauthorized' };
-  if(!isAdmin_(email)) return { ok:false, error:'forbidden' };
+  if(!can_(email,'edit')) return { ok:false, error:'forbidden' };
   return { ok:true, url: uploadPhoto_(roomId, filename, mimeType, dataBase64) };
 }
 
@@ -216,7 +268,7 @@ function listRooms_(){
   return out;
 }
 
-function saveRoom_(room, email){
+function saveRoom_(room, email, allowCreds){
   var sh = sheet_('Rooms', ROOM_COLS); ensureCols_(sh);
   var values = sh.getDataRange().getValues();
   var head = values[0]; var idIdx = head.indexOf('RoomID');
@@ -229,7 +281,7 @@ function saveRoom_(room, email){
   room.UpdatedBy = email; room.UpdatedAt = nowStr_();
   // new/edited room with no floor chosen: derive it from the room number
   if(!room.Floor){ var df = floorFromName_(room.RoomName); if(df) room.Floor = df; }
-  splitCreds_(room, email);                       // credentials never reach the Rooms tab
+  splitCreds_(room, email, allowCreds);                       // credentials never reach the Rooms tab
   var found = -1;
   for(var i=1;i<values.length;i++){ if(String(values[i][idIdx]) === String(room.RoomID)){ found = i+1; break; } }
   var base = found > 0 ? values[found-1].slice() : head.map(function(){ return ''; });

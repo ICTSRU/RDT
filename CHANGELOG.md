@@ -3,6 +3,23 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## [2.9] — 2026-11-29
+**العربية — لوحة الصلاحيات (Admin Panel)**
+- أدوار بصلاحيات مختلفة لكل مستخدم: **مطّلع** (افتراضي لكل @sr.edu.sa — عرض فقط) · **محرّر** (إضافة/تعديل القاعات ورفع الصور والملفات) · **فنّي** (محرّر + بيانات دخول الأجهزة) · **مدير** (كل الصلاحيات + إدارة المستخدمين).
+- لوحة «الصلاحيات» للمدير: إضافة مستخدم بالبريد الجامعي، تغيير الدور مباشرة من القائمة، ملاحظة لكل مستخدم، وحذفه (يعود «مطّلع»).
+- الأدوار محفوظة في تبويب `Users`؛ نُقلت قائمة المشرفين السابقة تلقائياً (`m.elmahdy@sr.edu.sa` و `av@sr.edu.sa` = مدير). حساب المالك مقفل لا يُعدَّل ولا يُحذف.
+- التحقق من الصلاحية على الخادم في كل عملية: المحرّر لا يستطيع رؤية بيانات الدخول أو تغييرها حتى لو أرسلها، ولا ترقية نفسه. يُقبل بريد @sr.edu.sa فقط.
+- كل تغيير في الأدوار يُسجَّل في `AccessLog` (`SetRole` / `RemoveUser`)، وكذلك محاولات عرض كلمات المرور المرفوضة (`RevealCredDenied`).
+- يظهر دور المستخدم الحالي في الترويسة.
+
+**English — Admin Panel & roles**
+- Per-user roles: **Viewer** (default for every @sr.edu.sa, read-only) · **Editor** (add/edit rooms, upload photos/files) · **Technician** (Editor + device credentials) · **Admin** (everything + manage users).
+- Admin Panel: add a user by university email, change role inline, add a note, remove (back to Viewer).
+- Roles stored in a `Users` tab; previous admin list migrated automatically (`m.elmahdy@sr.edu.sa`, `av@sr.edu.sa` = Admin). The owner account is locked.
+- Server-side checks on every call: Editors cannot read or change credentials even if sent, and cannot promote themselves; only @sr.edu.sa accepted.
+- Role changes logged to `AccessLog` (`SetRole` / `RemoveUser`), and so are denied password reveals (`RevealCredDenied`).
+- The current user's role is shown in the header.
+
 ## [2.8] — 2026-11-29
 - **العربية:** بطاقات المؤشرات أصبحت قابلة للضغط: كل بطاقة تعرض قاعاتها (النشطة، غير النشطة، بأجهزة، بصور)، و«السعة الإجمالية» ترتّب حسب السعة، و«إجمالي القاعات» يلغي التصفية. شريط يوضح التصفية الحالية مع زر إلغاء، والضغط مرة ثانية يلغيها. تعمل في الطرق الثلاث.
 - **English:** KPI cards are now clickable: each shows its rooms (active, inactive, with devices, with photos); "Total capacity" sorts by capacity; "Total rooms" clears the filter. A banner shows the active filter with a clear button; clicking a card again clears it. Works in all three views.

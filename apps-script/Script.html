@@ -1,11 +1,11 @@
 <script>
-/* SRU Rooms Digital Twin — client logic (v2.1, HtmlService + google.script.run · 3 switchable views · v2.6 device credentials & files) */
+/* SRU Rooms Digital Twin — client logic (v2.1, HtmlService + google.script.run · 3 switchable views · v2.9 admin panel & roles) */
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
-var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
+var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
 
 var $ = function(s,r){return (r||document).querySelector(s);};
 var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
@@ -41,7 +41,7 @@ function bootstrap(){
       $("#gate-err").textContent = "يُسمح بالدخول فقط بحساب الجامعة @"+(b&&b.domain||"sr.edu.sa")+".";
       return;
     }
-    state.email=b.email; state.isAdmin=!!b.isAdmin; state.rooms=b.rooms||[]; state.creds=b.creds||{};
+    state.email=b.email; state.isAdmin=!!b.isAdmin; state.role=b.role||"viewer"; state.perms=b.perms||{edit:!!b.isAdmin,creds:!!b.isAdmin,users:!!b.isAdmin}; state.rooms=b.rooms||[]; state.creds=b.creds||{};
     $("#gate-email").textContent = b.email;
     $("#gate-err").textContent = "";
     enterApp();
@@ -54,7 +54,9 @@ function bootstrap(){
 function enterApp(){
   $("#gate").classList.add("hidden");
   $("#who-email").textContent = state.email;
-  $("#addRoomBtn").classList.toggle("hidden", !state.isAdmin);
+  $("#addRoomBtn").classList.toggle("hidden", !state.perms.edit);
+  $("#usersBtn").classList.toggle("hidden", !state.perms.users);
+  $("#who-role").textContent = ROLE_AR[state.role] || "";
   renderKPIs(); renderSwitch(); renderTabs(); render();
 }
 
@@ -314,7 +316,7 @@ function openDetail(id){
       if(d.model) rows+='<tr><td>الموديل</td><td>'+esc(d.model)+'</td></tr>';
       if(d.ip)    rows+='<tr><td>عنوان IP</td><td><span class="en">'+esc(d.ip)+'</span></td></tr>';
       if(d.mac)   rows+='<tr><td>MAC Address</td><td><span class="en">'+esc(d.mac)+'</span></td></tr>';
-      var c=state.isAdmin && d.did && state.creds[r.RoomID+"|"+d.did];
+      var c=state.perms.creds && d.did && state.creds[r.RoomID+"|"+d.did];
       if(c && c.user) rows+='<tr><td>User Name</td><td><span class="en">'+esc(c.user)+'</span></td></tr>';
       if(c && c.hasPw) rows+='<tr><td>Password</td><td><span class="en pw" data-pw="'+esc(r.RoomID+"|"+d.did)+'">••••••••</span> <button type="button" class="pwbtn" data-reveal="'+esc(r.RoomID+"|"+d.did)+'">إظهار</button></td></tr>';
       (d.specs||[]).forEach(function(p){ if(p[0]||p[1]) rows+='<tr><td>'+esc(p[0])+'</td><td>'+esc(p[1])+'</td></tr>'; });
@@ -335,7 +337,7 @@ function openDetail(id){
       if(res&&res.ok){ span.textContent=res.password||"—"; b.dataset.shown="1"; b.textContent="إخفاء"; }
       else toast("ليست لديك صلاحية عرض كلمة المرور"); }).catch(function(){ b.disabled=false; toast("تعذّر الاتصال بالخادم"); });
   }; });
-  $("#detailEdit").classList.toggle("hidden",!state.isAdmin);
+  $("#detailEdit").classList.toggle("hidden",!state.perms.edit);
   $("#detailEdit").onclick=function(){ closeModal("detailModal"); openForm(r); };
   openModal("detailModal");
 }
@@ -386,8 +388,10 @@ function renderDevices(){
       +'<button type="button" class="dev-del" data-rmdev="'+i+'">حذف الجهاز</button></div>'
       +'<div class="dev-edit-net">'
       +'<input aria-label="MAC Address" placeholder="MAC Address" dir="ltr" data-dev="'+i+'" data-k="mac" value="'+esc(d.mac)+'">'
-      +'<input aria-label="User Name" placeholder="User Name" dir="ltr" autocomplete="off" data-dev="'+i+'" data-k="username" value="'+esc(d.username||"")+'">'
-      +'<input type="password" aria-label="Password" dir="ltr" autocomplete="new-password" placeholder="'+(d.hasPw?'•••••• محفوظة — اتركها فارغة للإبقاء':'Password')+'" data-dev="'+i+'" data-k="password" value="'+esc(d.password||"")+'">'
+      +(state.perms.creds
+        ? '<input aria-label="User Name" placeholder="User Name" dir="ltr" autocomplete="off" data-dev="'+i+'" data-k="username" value="'+esc(d.username||"")+'">'
+         +'<input type="password" aria-label="Password" dir="ltr" autocomplete="new-password" placeholder="'+(d.hasPw?'•••••• محفوظة — اتركها فارغة للإبقاء':'Password')+'" data-dev="'+i+'" data-k="password" value="'+esc(d.password||"")+'">'
+        : '<span class="hint credlock">بيانات الدخول متاحة لدور «فنّي» و«مدير» فقط</span>')
       +'</div>'
       +'<div class="specs-wrap">'+specs+'</div>'
       +'<button type="button" class="btn-link" data-addspec="'+i+'">＋ مواصفة أخرى</button>'
@@ -447,7 +451,8 @@ function saveRoom(e){
       specs:(d.specs||[]).map(function(p){return [(p[0]||"").trim(),(p[1]||"").trim()];}).filter(function(p){return p[0]||p[1];}),
       photos:(d.photos||[]).slice(), files:(d.files||[]).slice(),
       username:(d.username||"").trim()};
-      if(d.password) o.password=d.password;            // empty = keep the stored password
+      if(!state.perms.creds) delete o.username;
+      if(d.password && state.perms.creds) o.password=d.password;            // empty = keep the stored password
       if(!o.did) delete o.did;
       return o; })
     .filter(function(d){ return d.name||d.model||d.ip||d.mac||d.username||d.password||d.specs.length||d.photos.length||d.files.length; });
@@ -470,6 +475,29 @@ function saveRoom(e){
   }).catch(function(){ $("#saveBtn").disabled=false; toast("تعذّر الاتصال بالخادم"); });
 }
 
+var ROLE_AR={viewer:"مطّلع",editor:"محرّر",tech:"فنّي",admin:"مدير"};
+var USER_ERR={domain:"يجب أن يكون البريد من نطاق @sr.edu.sa",role:"دور غير صالح",owner:"حساب المالك مقفل",forbidden:"ليست لديك صلاحية إدارة المستخدمين"};
+function openUsers(){ $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
+function renderUsers(res){
+  if(!res||!res.ok){ toast(USER_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return; }
+  var order={admin:0,tech:1,editor:2,viewer:3};
+  var list=res.users.slice().sort(function(a,b){ return (b.owner-a.owner)||(order[a.role]-order[b.role])||a.email.localeCompare(b.email); });
+  $("#usersBody").innerHTML=list.map(function(u){
+    var opts=["viewer","editor","tech","admin"].map(function(r){return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+ROLE_AR[r]+'</option>';}).join("");
+    return '<tr><td dir="ltr" style="text-align:right">'+esc(u.email)+(u.email===res.me?' <span class="muted">(أنت)</span>':'')+'</td>'
+      +'<td>'+(u.owner?'<b>'+ROLE_AR.admin+'</b> <span class="muted">(مالك)</span>':'<select aria-label="دور '+esc(u.email)+'" data-urole="'+esc(u.email)+'" data-note="'+esc(u.note)+'">'+opts+'</select>')+'</td>'
+      +'<td>'+esc(u.note||"—")+'</td><td class="muted">'+esc(u.addedAt||"—")+(u.addedBy?' · '+esc(u.addedBy):'')+'</td>'
+      +'<td>'+(u.owner?'':'<button type="button" class="mini-del" aria-label="حذف '+esc(u.email)+'" data-urm="'+esc(u.email)+'">×</button>')+'</td></tr>';
+  }).join("");
+  $$("#usersBody [data-urole]").forEach(function(sel){ sel.onchange=function(){ run("saveUserSvc",sel.dataset.urole,sel.value,sel.dataset.note).then(function(r){ renderUsers(r); if(r&&r.ok) toast("تم تحديث الدور ✓"); }); }; });
+  $$("#usersBody [data-urm]").forEach(function(b){ b.onclick=function(){ if(!confirm("حذف صلاحيات "+b.dataset.urm+"؟ سيصبح «مطّلع».")) return;
+    run("removeUserSvc",b.dataset.urm).then(function(r){ renderUsers(r); if(r&&r.ok) toast("تم الحذف"); }); }; });
+}
+function saveUserForm(e){ e.preventDefault();
+  var em=$("#uEmail").value.trim().toLowerCase(), ro=$("#uRole").value, no=$("#uNote").value.trim();
+  if(!/@sr\.edu\.sa$/.test(em)){ toast(USER_ERR.domain); return; }
+  run("saveUserSvc",em,ro,no).then(function(r){ renderUsers(r); if(r&&r.ok){ toast("تمت إضافة "+em+" كـ «"+ROLE_AR[ro]+"»"); $("#uEmail").value=""; $("#uNote").value=""; } }).catch(function(){ toast("تعذّر الاتصال بالخادم"); });
+}
 function openModal(id){$("#"+id).classList.add("show");}
 function closeModal(id){$("#"+id).classList.remove("show");}
 
@@ -496,6 +524,8 @@ function boot(){
   $("#fSort").addEventListener("change",render);
   $("#addRoomBtn").onclick=function(){openForm(null);};
   $("#addDeviceBtn").onclick=addDevice;
+  $("#usersBtn").onclick=openUsers;
+  $("#userForm").addEventListener("submit",saveUserForm);
   $("#roomForm").addEventListener("submit",saveRoom);
   // suggest the floor from the room number while typing (only if no floor chosen yet)
   $("#roomForm").elements.RoomName.addEventListener("input",function(){
