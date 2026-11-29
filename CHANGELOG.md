@@ -3,6 +3,10 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## [2.8] — 2026-11-29
+- **العربية:** بطاقات المؤشرات أصبحت قابلة للضغط: كل بطاقة تعرض قاعاتها (النشطة، غير النشطة، بأجهزة، بصور)، و«السعة الإجمالية» ترتّب حسب السعة، و«إجمالي القاعات» يلغي التصفية. شريط يوضح التصفية الحالية مع زر إلغاء، والضغط مرة ثانية يلغيها. تعمل في الطرق الثلاث.
+- **English:** KPI cards are now clickable: each shows its rooms (active, inactive, with devices, with photos); "Total capacity" sorts by capacity; "Total rooms" clears the filter. A banner shows the active filter with a clear button; clicking a card again clears it. Works in all three views.
+
 ## [2.7] — 2026-11-29
 - **العربية:** إضافة `av@sr.edu.sa` مشرفاً (إضافة القاعات وتعديلها، رفع الصور والملفات، وعرض بيانات دخول الأجهزة مع تسجيل كل عرض).
 - **English:** Added `av@sr.edu.sa` as an admin (add/edit rooms, upload photos and files, view device credentials, each reveal logged).

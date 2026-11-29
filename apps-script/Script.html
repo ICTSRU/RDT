@@ -5,7 +5,7 @@
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
-var state = { creds:{}, rooms:[], cat:"الكل", isAdmin:false, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
+var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
 
 var $ = function(s,r){return (r||document).querySelector(s);};
 var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
@@ -71,7 +71,9 @@ function renderTabs(){
 function currentList(){
   var q=($("#q").value||"").trim().toLowerCase();
   var fb=(state.view==="explorer")?"":$("#fBuilding").value, fg=$("#fGender").value, fs=$("#fStatus").value;  // explorer: building comes from its tabs
+  var kf=state.kpi && KPI_FILTERS[state.kpi] ? KPI_FILTERS[state.kpi].f : null;
   return state.rooms.filter(function(r){
+    if(kf && !kf(r)) return false;
     if(state.cat!=="الكل" && r.Category!==state.cat) return false;
     if(fb && baseBld(r.Building)!==fb) return false;
     if(fg && r.Gender!==fg) return false;
@@ -104,6 +106,21 @@ function sorted(list){
   return a;
 }
 
+var KPI_FILTERS={
+  all:     {t:"كل القاعات",               f:function(){return true;}},
+  active:  {t:"القاعات النشطة",            f:function(r){return r.Status==="نشطة";}},
+  inactive:{t:"القاعات غير النشطة",        f:function(r){return r.Status!=="نشطة";}},
+  cap:     {t:"الأكبر سعة",                f:function(){return true;}},
+  dev:     {t:"قاعات بأجهزة مسجّلة",       f:function(r){return parseDevices(r.Devices).length>0;}},
+  nodev:   {t:"قاعات بلا أجهزة",           f:function(r){return parseDevices(r.Devices).length===0;}},
+  ph:      {t:"قاعات بصور",                f:function(r){return splitList(r.PhotoURLs).length>0;}}
+};
+function setKpi(k){
+  state.kpi=(k==="all"||state.kpi===k)?"":k;           // click again = clear
+  if(k==="cap"){ $("#fSort").value="cap"; }
+  renderKPIs(); render();
+  var h=$("#viewHost"); if(h&&h.scrollIntoView) h.scrollIntoView({behavior:"smooth",block:"start"});
+}
 function renderKPIs(){
   var R=state.rooms, act=R.filter(function(r){return r.Status==="نشطة";}).length;
   var blds={}; R.forEach(function(r){ if(r.Building) blds[r.Building]=1; });
@@ -111,16 +128,19 @@ function renderKPIs(){
   var withDev=R.filter(function(r){return parseDevices(r.Devices).length>0;}).length;
   var withPh=R.filter(function(r){return splitList(r.PhotoURLs).length>0;}).length;
   var k=[
-    {l:"إجمالي القاعات",v:fmt(R.length),n:"في "+Object.keys(blds).length+" مبانٍ"},
-    {l:"قاعات نشطة",v:fmt(act),n:R.length?((act/R.length*100).toFixed(1)+"% من الإجمالي"):"—"},
-    {l:"غير نشطة",v:fmt(R.length-act),n:"تحتاج مراجعة",w:(R.length-act)>0},
-    {l:"السعة الإجمالية",v:fmt(cap),n:"مقعد"},
-    {l:"قاعات بأجهزة مسجّلة",v:fmt(withDev),n:"من "+fmt(R.length)},
-    {l:"قاعات بصور",v:fmt(withPh),n:"من "+fmt(R.length)}
+    {k:"all",l:"إجمالي القاعات",v:fmt(R.length),n:"في "+Object.keys(blds).length+" مبانٍ"},
+    {k:"active",l:"قاعات نشطة",v:fmt(act),n:R.length?((act/R.length*100).toFixed(1)+"% من الإجمالي"):"—"},
+    {k:"inactive",l:"غير نشطة",v:fmt(R.length-act),n:"تحتاج مراجعة",w:(R.length-act)>0},
+    {k:"cap",l:"السعة الإجمالية",v:fmt(cap),n:"مقعد · اضغط للترتيب حسب السعة"},
+    {k:"dev",l:"قاعات بأجهزة مسجّلة",v:fmt(withDev),n:"من "+fmt(R.length)+" · "+fmt(R.length-withDev)+" بلا أجهزة"},
+    {k:"ph",l:"قاعات بصور",v:fmt(withPh),n:"من "+fmt(R.length)}
   ];
   $("#kpis").innerHTML=k.map(function(x){
-    return '<div class="kpi'+(x.w?' warn':'')+'"><span class="l">'+esc(x.l)+'</span><span class="v">'+esc(x.v)+'</span><span class="n">'+esc(x.n)+'</span></div>';
+    var on=(state.kpi||"")===x.k || (!state.kpi && x.k==="all");
+    return '<button type="button" class="kpi'+(x.w?' warn':'')+(on?' on':'')+'" data-kf="'+x.k+'" aria-pressed="'+(on?"true":"false")+'" title="عرض '+esc(KPI_FILTERS[x.k].t)+'">'
+      +'<span class="l">'+esc(x.l)+'</span><span class="v">'+esc(x.v)+'</span><span class="n">'+esc(x.n)+'</span></button>';
   }).join("");
+  $$("#kpis [data-kf]").forEach(function(b){ b.onclick=function(){ setKpi(b.dataset.kf); }; });
 }
 
 function renderSwitch(){
@@ -137,6 +157,10 @@ function render(){
   if(state.view==="explorer" && $("#fBuilding").value) state.building=$("#fBuilding").value;
   var list=sorted(currentList());
   $("#count").textContent=list.length+" قاعة";
+  var kb=$("#kpiBanner");
+  if(state.kpi && state.kpi!=="cap"){ kb.innerHTML='تعرض الآن: <b>'+esc(KPI_FILTERS[state.kpi].t)+'</b> ('+list.length+') <button type="button" class="kclear">إلغاء التصفية ×</button>'; kb.classList.remove("hidden");
+    kb.querySelector(".kclear").onclick=function(){ setKpi("all"); }; }
+  else { kb.classList.add("hidden"); kb.innerHTML=""; }
   if(state.view==="explorer") renderExplorer(list);
   else if(state.view==="gallery") renderGallery(list);
   else renderConsole(list);
