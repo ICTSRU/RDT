@@ -286,6 +286,7 @@ function renderGallery(list){
       +'<div class="ph"'+(ph?' style="background-image:url(\''+esc(ph)+'\')"':'')+'>'
         +(ph?'':'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>')
         +'<span class="cap">'+ICN.users+esc(r.Capacity||"—")+'</span>'+spill(r.Status)+chip(r.Category)
+        +(devs.length?'<span class="dbadge ok">✓ مجهّزة · '+devs.length+'</span>':'<span class="dbadge no">! بلا أجهزة</span>')
       +'</div>'
       +'<div class="gb"><div><h3>'+devMark(r)+esc(r.RoomName)+'</h3>'
         +'<p class="sub"><span dir="ltr">'+esc(r.Building||"—")+'</span>'+(r.Floor?' · الدور '+esc(r.Floor):'')+' · '+gpill(r.Gender)+'</p></div>'
