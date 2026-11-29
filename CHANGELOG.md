@@ -3,6 +3,23 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## [2.6] — 2026-11-29
+**العربية — بيانات الدخول للأجهزة، صور متعددة، وملفات PDF**
+- حقول جديدة لكل جهاز: **MAC Address · User Name · Password**.
+- **حماية بيانات الدخول:** تُحفظ في تبويب مستقل `DeviceCredentials` ولا تُكتب في عمود الأجهزة. لا تصل لغير المشرفين إطلاقاً؛ المشرف يرى اسم المستخدم، وكلمة المرور مخفية تُعرض بزر «إظهار» عند الطلب فقط، ويُسجَّل كل عرض في `AccessLog` (`RevealCred`). ترك كلمة المرور فارغة عند التعديل يُبقي المحفوظة، وحذف الجهاز يحذف بياناته.
+- **صور متعددة:** رفع أكثر من صورة دفعة واحدة للقاعة ولكل جهاز.
+- **ملفات PDF لكل جهاز** (كتيبات، مواصفات): تُرفع إلى Drive بمشاركة داخل نطاق الجامعة فقط؛ تُرفض الأنواع الأخرى، والحد 10 ميجابايت للملف.
+- صفحة تفاصيل القاعة تعرض لكل جهاز: MAC، صوره، روابط ملفاته، وبيانات الدخول للمشرفين.
+- معرّف فريد لكل جهاز (`did`) يربطه ببيانات دخوله.
+
+**English — device credentials, multiple photos, PDF files**
+- New per-device fields: **MAC Address · User Name · Password**.
+- **Credentials protected:** stored in a separate `DeviceCredentials` tab, never in the Devices column; never sent to non-admins. Admins see the user name; the password stays masked and is fetched on demand with "Show", each reveal logged to `AccessLog` (`RevealCred`). An empty password on edit keeps the stored one; deleting a device deletes its credentials.
+- **Multiple photos** per room and per device in one upload.
+- **PDF files per device** stored in Drive and shared within the university domain only; other types rejected; 10 MB limit per file.
+- Room detail shows each device's MAC, photos, file links, and credentials for admins.
+- Unique device id (`did`) links each device to its credentials.
+
 ## [2.5] — 2026-11-19
 **العربية**
 - تغيير اسم المنصة إلى **«منصة القاعات الرقمية»** (Digital Rooms Platform) في عنوان الصفحة والترويسة وشاشة الدخول والتذييل وصفحة GitHub وREADME.

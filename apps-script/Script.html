@@ -1,11 +1,11 @@
 <script>
-/* SRU Rooms Digital Twin — client logic (v2.1, HtmlService + google.script.run · 3 switchable views · v2.4 main-building list) */
+/* SRU Rooms Digital Twin — client logic (v2.1, HtmlService + google.script.run · 3 switchable views · v2.6 device credentials & files) */
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
-var state = { rooms:[], cat:"الكل", isAdmin:false, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
+var state = { creds:{}, rooms:[], cat:"الكل", isAdmin:false, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
 
 var $ = function(s,r){return (r||document).querySelector(s);};
 var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
@@ -16,11 +16,13 @@ function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("show");
 function splitList(s){return String(s||"").split(/[\n،,|]+/).map(function(x){return x.trim();}).filter(Boolean);}
 
 // devices stored as JSON array [{name,model,ip,specs:[[k,v]]}]
-function normDev(d){ d=d||{}; return {name:d.name||"",model:d.model||"",ip:d.ip||"",
-  specs:Array.isArray(d.specs)?d.specs.filter(function(p){return p&&p.length;}):[]}; }
+function normDev(d){ d=d||{}; return {did:d.did||"",name:d.name||"",model:d.model||"",ip:d.ip||"",mac:d.mac||"",
+  specs:Array.isArray(d.specs)?d.specs.filter(function(p){return p&&p.length;}):[],
+  photos:Array.isArray(d.photos)?d.photos.filter(Boolean):[],
+  files:Array.isArray(d.files)?d.files.filter(function(f){return f&&f.url;}):[]}; }
 function parseDevices(s){ s=String(s||"").trim(); if(!s) return [];
   if(s.charAt(0)==="["){ try{var a=JSON.parse(s); if(Array.isArray(a)) return a.map(normDev);}catch(e){} }
-  return splitList(s).map(function(n){return {name:n,model:"",ip:"",specs:[]};}); }
+  return splitList(s).map(function(n){return normDev({name:n});}); }
 
 // google.script.run as a promise
 function run(fn){ var args=[].slice.call(arguments,1);
@@ -39,7 +41,7 @@ function bootstrap(){
       $("#gate-err").textContent = "يُسمح بالدخول فقط بحساب الجامعة @"+(b&&b.domain||"sr.edu.sa")+".";
       return;
     }
-    state.email=b.email; state.isAdmin=!!b.isAdmin; state.rooms=b.rooms||[];
+    state.email=b.email; state.isAdmin=!!b.isAdmin; state.rooms=b.rooms||[]; state.creds=b.creds||{};
     $("#gate-email").textContent = b.email;
     $("#gate-err").textContent = "";
     enterApp();
@@ -287,13 +289,28 @@ function openDetail(id){
       var rows='';
       if(d.model) rows+='<tr><td>الموديل</td><td>'+esc(d.model)+'</td></tr>';
       if(d.ip)    rows+='<tr><td>عنوان IP</td><td><span class="en">'+esc(d.ip)+'</span></td></tr>';
+      if(d.mac)   rows+='<tr><td>MAC Address</td><td><span class="en">'+esc(d.mac)+'</span></td></tr>';
+      var c=state.isAdmin && d.did && state.creds[r.RoomID+"|"+d.did];
+      if(c && c.user) rows+='<tr><td>User Name</td><td><span class="en">'+esc(c.user)+'</span></td></tr>';
+      if(c && c.hasPw) rows+='<tr><td>Password</td><td><span class="en pw" data-pw="'+esc(r.RoomID+"|"+d.did)+'">••••••••</span> <button type="button" class="pwbtn" data-reveal="'+esc(r.RoomID+"|"+d.did)+'">إظهار</button></td></tr>';
       (d.specs||[]).forEach(function(p){ if(p[0]||p[1]) rows+='<tr><td>'+esc(p[0])+'</td><td>'+esc(p[1])+'</td></tr>'; });
       return '<div class="dev-card"><div class="dev-head">'+ICN.cpu+'<span>'+esc(d.name||"جهاز")+'</span></div>'
-        +(rows?'<table class="specs-table"><tbody>'+rows+'</tbody></table>':'<div class="hint">لا توجد مواصفات مسجّلة.</div>')+'</div>';
+        +(rows?'<table class="specs-table"><tbody>'+rows+'</tbody></table>':'<div class="hint">لا توجد مواصفات مسجّلة.</div>')
+        +((d.photos||[]).length?'<div class="gallery sm">'+d.photos.map(function(u){return '<img src="'+esc(u)+'" alt="صورة '+esc(d.name)+'" onclick="window.open(this.src)">';}).join("")+'</div>':'')
+        +((d.files||[]).length?'<ul class="pdfs">'+d.files.map(function(f){return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+ICN.note+esc(f.name)+'</a></li>';}).join("")+'</ul>':'')
+        +'</div>';
     }).join("");
   } else { html+='<div class="hint">لم تُسجّل أجهزة لهذه القاعة بعد.</div>'; }
   if(r.Notes){ html+='<div class="section-title">'+ICN.note+'ملاحظات</div><div class="hint">'+esc(r.Notes)+'</div>'; }
   $("#detailBody").innerHTML=html;
+  $$("#detailBody [data-reveal]").forEach(function(b){ b.onclick=function(){
+    var k=b.dataset.reveal, span=$("#detailBody .pw[data-pw=\""+k+"\"]"), p=k.split("|");
+    if(b.dataset.shown){ span.textContent="••••••••"; delete b.dataset.shown; b.textContent="إظهار"; return; }
+    b.disabled=true;
+    run("getDeviceCredentialSvc",p[0],p[1]).then(function(res){ b.disabled=false;
+      if(res&&res.ok){ span.textContent=res.password||"—"; b.dataset.shown="1"; b.textContent="إخفاء"; }
+      else toast("ليست لديك صلاحية عرض كلمة المرور"); }).catch(function(){ b.disabled=false; toast("تعذّر الاتصال بالخادم"); });
+  }; });
   $("#detailEdit").classList.toggle("hidden",!state.isAdmin);
   $("#detailEdit").onclick=function(){ closeModal("detailModal"); openForm(r); };
   openModal("detailModal");
@@ -319,7 +336,10 @@ function openForm(r){
   var fl=f.Floor; if(r.Floor && ![].some.call(fl.options,function(o){return o.value===r.Floor;})){ var op=document.createElement("option"); op.value=r.Floor; op.textContent=r.Floor; fl.appendChild(op); }
   fl.value=r.Floor||""; f.Capacity.value=r.Capacity||""; f.Status.value=r.Status||"نشطة";
   f.Specs.value=r.Specs||""; f.Notes.value=r.Notes||"";
-  state.devices=parseDevices(r.Devices); renderDevices();
+  state.formRoom=r.RoomID||"";
+  state.devices=parseDevices(r.Devices);
+  state.devices.forEach(function(d){ var c=d.did&&state.creds[r.RoomID+"|"+d.did]; d.username=c?c.user:""; d.hasPw=!!(c&&c.hasPw); d.password=""; });
+  renderDevices();
   $("#formTitle").textContent = r.RoomID? ("تعديل: "+r.RoomName) : "إضافة قاعة جديدة";
   renderThumbs(); openModal("formModal");
 }
@@ -329,19 +349,32 @@ function renderDevices(){
   host.innerHTML=state.devices.map(function(d,i){
     var specs=(d.specs||[]).map(function(p,j){
       return '<div class="spec-row">'
-        +'<input placeholder="المواصفة (مثال: الدقة)" data-dev="'+i+'" data-spec="'+j+'" data-k="k" value="'+esc(p[0]||"")+'">'
-        +'<input placeholder="القيمة (مثال: 1920×1080)" data-dev="'+i+'" data-spec="'+j+'" data-k="v" value="'+esc(p[1]||"")+'">'
-        +'<button type="button" class="mini-del" data-rmspec="'+i+'_'+j+'">×</button></div>';
+        +'<input aria-label="المواصفة" placeholder="المواصفة (مثال: الدقة)" data-dev="'+i+'" data-spec="'+j+'" data-k="k" value="'+esc(p[0]||"")+'">'
+        +'<input aria-label="القيمة" placeholder="القيمة (مثال: 1920×1080)" data-dev="'+i+'" data-spec="'+j+'" data-k="v" value="'+esc(p[1]||"")+'">'
+        +'<button type="button" class="mini-del" aria-label="حذف المواصفة" data-rmspec="'+i+'_'+j+'">×</button></div>';
     }).join("");
+    var ph=(d.photos||[]).map(function(u,j){ return '<div class="t"><img src="'+esc(u)+'" alt=""><button type="button" aria-label="حذف الصورة" data-rmph="'+i+'_'+j+'">×</button></div>'; }).join("");
+    var fl=(d.files||[]).map(function(f,j){ return '<li><a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+ICN.note+esc(f.name)+'</a><button type="button" class="mini-del" aria-label="حذف الملف" data-rmfile="'+i+'_'+j+'">×</button></li>'; }).join("");
     return '<div class="dev-edit"><div class="dev-edit-top">'
-      +'<input class="dev-name" placeholder="اسم الجهاز *" data-dev="'+i+'" data-k="name" value="'+esc(d.name)+'">'
-      +'<input placeholder="الموديل" data-dev="'+i+'" data-k="model" value="'+esc(d.model)+'">'
-      +'<input placeholder="عنوان IP" dir="ltr" data-dev="'+i+'" data-k="ip" value="'+esc(d.ip)+'">'
+      +'<input class="dev-name" aria-label="اسم الجهاز" placeholder="اسم الجهاز *" data-dev="'+i+'" data-k="name" value="'+esc(d.name)+'">'
+      +'<input aria-label="الموديل" placeholder="الموديل" data-dev="'+i+'" data-k="model" value="'+esc(d.model)+'">'
+      +'<input aria-label="عنوان IP" placeholder="عنوان IP" dir="ltr" data-dev="'+i+'" data-k="ip" value="'+esc(d.ip)+'">'
       +'<button type="button" class="dev-del" data-rmdev="'+i+'">حذف الجهاز</button></div>'
+      +'<div class="dev-edit-net">'
+      +'<input aria-label="MAC Address" placeholder="MAC Address" dir="ltr" data-dev="'+i+'" data-k="mac" value="'+esc(d.mac)+'">'
+      +'<input aria-label="User Name" placeholder="User Name" dir="ltr" autocomplete="off" data-dev="'+i+'" data-k="username" value="'+esc(d.username||"")+'">'
+      +'<input type="password" aria-label="Password" dir="ltr" autocomplete="new-password" placeholder="'+(d.hasPw?'•••••• محفوظة — اتركها فارغة للإبقاء':'Password')+'" data-dev="'+i+'" data-k="password" value="'+esc(d.password||"")+'">'
+      +'</div>'
       +'<div class="specs-wrap">'+specs+'</div>'
-      +'<button type="button" class="btn-link" data-addspec="'+i+'">＋ مواصفة أخرى</button></div>';
+      +'<button type="button" class="btn-link" data-addspec="'+i+'">＋ مواصفة أخرى</button>'
+      +'<div class="dev-media">'
+        +'<div class="dm-col"><span class="dm-h">صور الجهاز</span><div class="thumbs">'+ph+'</div>'
+        +'<label class="up-btn">＋ إضافة صور<input type="file" accept="image/*" multiple data-upph="'+i+'"></label></div>'
+        +'<div class="dm-col"><span class="dm-h">ملفات PDF</span><ul class="pdfs">'+fl+'</ul>'
+        +'<label class="up-btn">＋ إضافة PDF<input type="file" accept="application/pdf" multiple data-uppdf="'+i+'"></label></div>'
+      +'</div></div>';
   }).join("");
-  $$("#devicesEditor input").forEach(function(el){
+  $$("#devicesEditor input[data-dev]").forEach(function(el){
     el.addEventListener("input",function(){
       var i=+el.dataset.dev;
       if(el.dataset.spec!=null){ var j=+el.dataset.spec,k=el.dataset.k==="k"?0:1; state.devices[i].specs[j][k]=el.value; }
@@ -351,31 +384,49 @@ function renderDevices(){
   $$("#devicesEditor [data-rmdev]").forEach(function(b){b.onclick=function(){state.devices.splice(+b.dataset.rmdev,1);renderDevices();};});
   $$("#devicesEditor [data-addspec]").forEach(function(b){b.onclick=function(){state.devices[+b.dataset.addspec].specs.push(["",""]);renderDevices();};});
   $$("#devicesEditor [data-rmspec]").forEach(function(b){b.onclick=function(){var p=b.dataset.rmspec.split("_");state.devices[+p[0]].specs.splice(+p[1],1);renderDevices();};});
+  $$("#devicesEditor [data-rmph]").forEach(function(b){b.onclick=function(){var p=b.dataset.rmph.split("_");state.devices[+p[0]].photos.splice(+p[1],1);renderDevices();};});
+  $$("#devicesEditor [data-rmfile]").forEach(function(b){b.onclick=function(){var p=b.dataset.rmfile.split("_");state.devices[+p[0]].files.splice(+p[1],1);renderDevices();};});
+  $$("#devicesEditor [data-upph]").forEach(function(inp){ inp.addEventListener("change",function(){ var d=state.devices[+inp.dataset.upph];
+    uploadMany(inp,"image",function(url){ d.photos.push(url); },renderDevices); }); });
+  $$("#devicesEditor [data-uppdf]").forEach(function(inp){ inp.addEventListener("change",function(){ var d=state.devices[+inp.dataset.uppdf];
+    uploadMany(inp,"pdf",function(f){ d.files.push(f); },renderDevices); }); });
 }
-function addDevice(){ state.devices.push({name:"",model:"",ip:"",specs:[]}); renderDevices(); }
+function addDevice(){ state.devices.push(normDev({})); state.devices[state.devices.length-1].username=""; renderDevices(); }
 function renderThumbs(){
   $("#photoThumbs").innerHTML=state.photos.map(function(u,i){
     return '<div class="t"><img src="'+esc(u)+'"><button type="button" data-i="'+i+'">×</button></div>';}).join("");
   $$("#photoThumbs .t button").forEach(function(b){b.onclick=function(){state.photos.splice(+b.dataset.i,1);renderThumbs();};});
 }
-function handleUpload(input){
-  var file=input.files[0]; if(!file) return;
-  var reader=new FileReader();
-  reader.onload=function(){
-    var b64=reader.result.split(",")[1]; toast("جارٍ رفع الصورة…");
-    run("uploadPhotoSvc",$("#roomForm").elements.RoomID.value||"new",file.name,file.type,b64)
-      .then(function(res){ if(res&&res.ok){state.photos.push(res.url);renderThumbs();toast("تم رفع الصورة");} else toast("تعذّر رفع الصورة"); })
-      .catch(function(){ toast("تعذّر رفع الصورة"); });
-    input.value="";
+var MAX_UPLOAD_MB=10;
+function readB64(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){res(String(r.result).split(",")[1]);}; r.onerror=rej; r.readAsDataURL(file); }); }
+// uploads the input's files one after another; kind = "image" | "pdf"
+function uploadMany(input,kind,onEach,onDone){
+  var files=[].slice.call(input.files||[]); input.value=""; if(!files.length) return;
+  var ok=0, bad=0, roomId=(state.formRoom||"new");
+  var next=function(k){
+    if(k>=files.length){ toast("تم رفع "+ok+" من "+files.length+(bad?" — تعذّر "+bad:"")); if(onDone) onDone(); return; }
+    var f=files[k];
+    if(kind==="pdf" && f.type!=="application/pdf"){ bad++; return next(k+1); }
+    if(f.size>MAX_UPLOAD_MB*1048576){ bad++; toast("«"+f.name+"» أكبر من "+MAX_UPLOAD_MB+" ميجابايت"); return next(k+1); }
+    toast("جارٍ رفع "+(k+1)+" من "+files.length+"…");
+    readB64(f).then(function(b64){ return run(kind==="pdf"?"uploadFileSvc":"uploadPhotoSvc",roomId,f.name,f.type,b64); })
+      .then(function(res){ if(res&&res.ok){ ok++; onEach(kind==="pdf"?res.file:res.url); } else bad++; next(k+1); })
+      .catch(function(){ bad++; next(k+1); });
   };
-  reader.readAsDataURL(file);
+  next(0);
 }
+function handleUpload(input){ uploadMany(input,"image",function(url){ state.photos.push(url); },renderThumbs); }
 function saveRoom(e){
   e.preventDefault();
   var f=$("#roomForm").elements;
-  var devices=state.devices.map(function(d){ return {name:(d.name||"").trim(),model:(d.model||"").trim(),ip:(d.ip||"").trim(),
-      specs:(d.specs||[]).map(function(p){return [(p[0]||"").trim(),(p[1]||"").trim()];}).filter(function(p){return p[0]||p[1];})}; })
-    .filter(function(d){ return d.name||d.model||d.ip||d.specs.length; });
+  var devices=state.devices.map(function(d){ var o={did:d.did||"",name:(d.name||"").trim(),model:(d.model||"").trim(),ip:(d.ip||"").trim(),mac:(d.mac||"").trim(),
+      specs:(d.specs||[]).map(function(p){return [(p[0]||"").trim(),(p[1]||"").trim()];}).filter(function(p){return p[0]||p[1];}),
+      photos:(d.photos||[]).slice(), files:(d.files||[]).slice(),
+      username:(d.username||"").trim()};
+      if(d.password) o.password=d.password;            // empty = keep the stored password
+      if(!o.did) delete o.did;
+      return o; })
+    .filter(function(d){ return d.name||d.model||d.ip||d.mac||d.username||d.password||d.specs.length||d.photos.length||d.files.length; });
   if(devices.filter(function(d){return !d.name;}).length){ toast("اسم الجهاز مطلوب لكل جهاز"); return; }
   var room={ RoomID:f.RoomID.value, RoomName:f.RoomName.value.trim(), Category:f.Category.value,
     SourceType:f.SourceType.value.trim(), Gender:f.Gender.value, Building:f.Building.value.trim(),
@@ -388,6 +439,7 @@ function saveRoom(e){
     $("#saveBtn").disabled=false;
     if(res&&res.ok){
       var i=-1; state.rooms.forEach(function(x,k){if(x.RoomID===res.room.RoomID)i=k;});
+      if(res.creds) state.creds=res.creds;
       if(i>=0) state.rooms[i]=res.room; else state.rooms.push(res.room);
       closeModal("formModal"); renderKPIs(); renderTabs(); render(); toast("تم الحفظ ✓");
     } else toast(res&&res.error==="forbidden"?"ليست لديك صلاحية التعديل":"تعذّر الحفظ");
