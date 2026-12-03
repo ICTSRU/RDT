@@ -3,6 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
+var APPV = "3.2";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -481,6 +482,55 @@ function saveRoom(e){
 
 var ROLE_AR={viewer:"مطّلع",editor:"محرّر",tech:"فنّي",admin:"مدير"};
 var USER_ERR={domain:"يجب أن يكون البريد من نطاق @sr.edu.sa",role:"دور غير صالح",owner:"حساب المالك مقفل",forbidden:"ليست لديك صلاحية إدارة المستخدمين"};
+
+// ---- v3.2 · التقارير ----
+var RP_TITLES={summary:"ملخص حسب المبنى",category:"ملخص حسب التصنيف",nodev:"القاعات بلا أجهزة",devices:"جرد الأجهزة",rooms:"قائمة القاعات الكاملة"};
+function rpRooms(){ return $("#rpFiltered").checked ? sorted(currentList()) : state.rooms.slice(); }
+function rpGroup(rooms,keyFn,label){
+  var g={}; rooms.forEach(function(r){ var k=keyFn(r)||"غير محدد"; var o=g[k]=g[k]||{k:k,n:0,cap:0,eq:0,dev:0,fem:0,act:0};
+    var d=parseDevices(r.Devices).length; o.n++; o.cap+=num(r.Capacity); o.dev+=d; if(d) o.eq++; if(isFemale(r)) o.fem++; if(r.Status==="نشطة") o.act++; });
+  var rows=Object.keys(g).map(function(k){return g[k];});
+  var t={k:"الإجمالي",n:0,cap:0,eq:0,dev:0,fem:0,act:0}; rows.forEach(function(o){ ["n","cap","eq","dev","fem","act"].forEach(function(f){t[f]+=o[f];}); });
+  var head=[label,"عدد القاعات","السعة","نشطة","طالبات","مجهّزة","بلا أجهزة","نسبة التجهيز","عدد الأجهزة"];
+  function line(o){ return [o.k,o.n,o.cap,o.act,o.fem,o.eq,o.n-o.eq,(o.n?Math.round(o.eq*100/o.n):0)+"%",o.dev]; }
+  return {head:head, rows:rows.map(line), foot:line(t)};
+}
+function rpBuild(type){
+  var rooms=rpRooms();
+  if(type==="summary"){ var order=MAIN_BLDS; var r=rpGroup(rooms,function(x){return baseBld(x.Building);},"المبنى");
+    r.rows.sort(function(a,b){ var i=order.indexOf(a[0]),j=order.indexOf(b[0]); return (i<0?99:i)-(j<0?99:j)||String(a[0]).localeCompare(b[0]); }); return r; }
+  if(type==="category") return rpGroup(rooms,function(x){return x.Category;},"التصنيف");
+  if(type==="nodev") return {head:["القاعة","المبنى","الدور","التصنيف","الفئة","السعة","الحالة"],
+    rows:sorted(rooms.filter(function(x){return !parseDevices(x.Devices).length;})).map(function(x){return [x.RoomName,x.Building,x.Floor,x.Category,x.Gender,x.Capacity,x.Status];})};
+  if(type==="devices"){ var out=[]; rooms.forEach(function(x){ parseDevices(x.Devices).forEach(function(d){
+      out.push([x.RoomName,baseBld(x.Building),x.Floor,d.name,d.model,d.ip,d.mac,(d.specs||[]).map(function(s){return s[0]+": "+s[1];}).join(" · ")]); }); });
+    return {head:["القاعة","المبنى","الدور","الجهاز","الموديل","IP","MAC","مواصفات إضافية"],rows:out}; }
+  return {head:["القاعة","المبنى","الدور","التصنيف","الفئة","السعة","الحالة","عدد الأجهزة"],
+    rows:sorted(rooms).map(function(x){return [x.RoomName,x.Building,x.Floor,x.Category,x.Gender,x.Capacity,x.Status,parseDevices(x.Devices).length];})};
+}
+function rpTable(r){
+  function cells(a,tag){ return a.map(function(v){return '<'+tag+'>'+esc(v==null||v===""?"—":v)+'</'+tag+'>';}).join(""); }
+  return '<div class="twrap"><table class="rtable rp-table"><thead><tr>'+cells(r.head,"th")+'</tr></thead><tbody>'
+    +(r.rows.length?r.rows.map(function(x){return '<tr>'+cells(x,"td")+'</tr>';}).join(""):'<tr><td colspan="'+r.head.length+'" class="muted">لا توجد بيانات</td></tr>')
+    +'</tbody>'+(r.foot?'<tfoot><tr>'+cells(r.foot,"th")+'</tr></tfoot>':'')+'</table></div>';
+}
+function rpRender(){ var t=$("#rpType").value, r=rpBuild(t);
+  $("#rpOut").innerHTML='<p class="rp-meta">'+esc(RP_TITLES[t])+' · '+r.rows.length+' صف'+($("#rpFiltered").checked?' · حسب الفلاتر الحالية':' · كل القاعات')+'</p>'+rpTable(r); }
+function rpStamp(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function rpCsv(){ var t=$("#rpType").value, r=rpBuild(t), all=[r.head].concat(r.rows); if(r.foot) all.push(r.foot);
+  var csv="﻿"+all.map(function(a){return a.map(function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",");}).join("\r\n");
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download="rooms-report-"+t+"-"+rpStamp()+".csv"; document.body.appendChild(a); a.click(); a.remove(); }
+function rpPrint(){ var t=$("#rpType").value, r=rpBuild(t), w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
+  var logo=LOGO_BASE;
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(RP_TITLES[t])+'</title>'
+   +'<style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#1f1530}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #5b2a86;padding-bottom:10px;margin-bottom:14px}header img{height:40px;margin-inline-start:8px}h1{font-size:18px;margin:0;color:#5b2a86}p{font-size:12px;color:#555}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #d9d0e6;padding:6px 8px;text-align:right}thead th{background:#5b2a86;color:#fff}tfoot th{background:#efe9f7}tr:nth-child(even) td{background:#faf8fd}footer{margin-top:16px;font-size:11px;color:#777;text-align:center}@page{size:A4 landscape;margin:12mm}</style></head><body>'
+   +'<header><div><h1>منصة القاعات الرقمية — '+esc(RP_TITLES[t])+'</h1><p>تاريخ التقرير: '+rpStamp()+' · '+r.rows.length+' صف'+($("#rpFiltered").checked?' · حسب الفلاتر الحالية':'')+'</p></div>'
+   +'<div>'+(logo?'<img src="'+logo+'logo-sru.png" onerror="this.remove()"><img src="'+logo+'logo-ictd.png" onerror="this.remove()"><img src="'+logo+'logo-itoc.png" onerror="this.remove()">':'')+'</div></header>'
+   +rpTable(r)+'<footer>Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University</footer>'
+   +'<script>window.onload=function(){setTimeout(function(){window.print();},400);}<\/script></body></html>');
+  w.document.close(); }
+function openReports(){ rpRender(); openModal("reportsModal"); }
 function openUsers(){ $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
 function renderUsers(res){
   if(!res||!res.ok){ toast(USER_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return; }
@@ -529,6 +579,8 @@ function boot(){
   $("#addRoomBtn").onclick=function(){openForm(null);};
   $("#addDeviceBtn").onclick=addDevice;
   $("#usersBtn").onclick=openUsers;
+  $("#reportsBtn").onclick=openReports; $("#rpType").onchange=rpRender; $("#rpFiltered").onchange=rpRender;
+  $("#rpCsv").onclick=rpCsv; $("#rpPrint").onclick=rpPrint;
   $("#userForm").addEventListener("submit",saveUserForm);
   $("#roomForm").addEventListener("submit",saveRoom);
   // suggest the floor from the room number while typing (only if no floor chosen yet)

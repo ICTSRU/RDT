@@ -42,6 +42,7 @@
     <div class="who">
       <div id="who-email">—</div>
       <div id="who-role" class="rolechip"></div>
+      <button type="button" class="btn btn-ghost" id="reportsBtn">التقارير</button>
       <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
     </div>
   </div>
@@ -100,7 +101,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v3.1</span>
+    <span class="vbadge">Digital Rooms Platform · v3.2</span>
   </div>
 </footer>
 
@@ -183,6 +184,31 @@
           <button type="button" class="btn btn-secondary" data-close="formModal">إلغاء</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- Reports v3.2 -->
+<div class="modal-bg" id="reportsModal">
+  <div class="modal" style="max-width:1000px">
+    <div class="mhead sru-tech-bg">
+      <h2>التقارير — Reports</h2>
+      <button class="x" data-close="reportsModal" aria-label="إغلاق">×</button>
+    </div>
+    <div class="mbody">
+      <div class="rp-bar">
+        <select id="rpType" aria-label="نوع التقرير">
+          <option value="summary">ملخص حسب المبنى</option>
+          <option value="category">ملخص حسب التصنيف</option>
+          <option value="nodev">القاعات بلا أجهزة</option>
+          <option value="devices">جرد الأجهزة</option>
+          <option value="rooms">قائمة القاعات الكاملة</option>
+        </select>
+        <label class="rp-chk"><input type="checkbox" id="rpFiltered"> تطبيق الفلاتر الحالية</label>
+        <button type="button" class="btn btn-ghost" id="rpCsv">تصدير Excel (CSV)</button>
+        <button type="button" class="btn" id="rpPrint">طباعة / PDF</button>
+      </div>
+      <div id="rpOut"></div>
     </div>
   </div>
 </div>
