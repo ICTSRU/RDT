@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "3.7";
+var APPV = "3.8";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -180,6 +180,7 @@ function render(){
   // explorer <-> dropdown sync: a building chosen in the dropdown opens that building's tab
   if(state.view==="explorer" && $("#fBuilding").value) state.building=$("#fBuilding").value;
   fillDeviceFilter();
+  ["q","fBuilding","fGender","fStatus","fDevice"].forEach(function(id){ var el=$("#"+id); el.classList.toggle("on", !!(el.value||"").trim()); });
   var nf=activeFilters(); $("#clearFilters").classList.toggle("hidden",!nf); $("#clearN").textContent=nf?"("+nf+")":"";
   var list=sorted(currentList());
   $("#count").textContent=list.length+" قاعة";
