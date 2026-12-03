@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "3.3";
+var APPV = "3.4";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -73,11 +73,13 @@ function renderTabs(){
 }
 function devKey(n){ return String(n||"").replace(/\s+/g," ").trim(); }
 function fillDeviceFilter(){
-  var sel=$("#fDevice"), cur=sel.value, cnt={};
-  state.rooms.forEach(function(r){ var seen={}; parseDevices(r.Devices).forEach(function(d){ var k=devKey(d.name); if(k&&!seen[k.toLowerCase()]){ seen[k.toLowerCase()]=1; cnt[k]=(cnt[k]||0)+1; } }); });
-  var keys=Object.keys(cnt).sort(function(a,b){return a.localeCompare(b,"ar");});
+  var sel=$("#fDevice"), cur=(sel.value||"").toLowerCase(), cnt={}, spell={};
+  state.rooms.forEach(function(r){ var seen={}; parseDevices(r.Devices).forEach(function(d){ var k=devKey(d.name); if(!k) return; var lk=k.toLowerCase();
+    spell[lk]=spell[lk]||{}; spell[lk][k]=(spell[lk][k]||0)+1; if(!seen[lk]){ seen[lk]=1; cnt[lk]=(cnt[lk]||0)+1; } }); });
+  function label(lk){ var s=spell[lk]; return Object.keys(s).sort(function(a,b){return s[b]-s[a]||(a<b?-1:a>b?1:0);})[0]; }
+  var keys=Object.keys(cnt).sort(function(a,b){return label(a).localeCompare(label(b),"ar");});
   sel.innerHTML='<option value="">كل الأجهزة</option><option value="__none">بلا أجهزة</option>'
-    +keys.map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+cnt[k]+')</option>';}).join("");
+    +keys.map(function(lk){return '<option value="'+esc(lk)+'">'+esc(label(lk))+' ('+cnt[lk]+')</option>';}).join("");
   sel.value=(cur&&(cur==="__none"||cnt[cur]))?cur:"";
 }
 function currentList(){
