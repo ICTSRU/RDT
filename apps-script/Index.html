@@ -42,7 +42,6 @@
     <div class="who">
       <div id="who-email">—</div>
       <div id="who-role" class="rolechip"></div>
-      <button type="button" class="btn btn-ghost" id="reportsBtn">التقارير</button>
       <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
     </div>
   </div>
@@ -62,6 +61,9 @@
       <button type="button" class="vbtn" data-view="gallery" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         المعرض البصري</button>
+      <button type="button" class="vbtn" data-view="reports" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        التقارير</button>
     </div>
     <label class="sortlbl">ترتيب حسب
       <select id="fSort">
@@ -102,7 +104,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v3.4</span>
+    <span class="vbadge">Digital Rooms Platform · v3.5</span>
   </div>
 </footer>
 
@@ -185,31 +187,6 @@
           <button type="button" class="btn btn-secondary" data-close="formModal">إلغاء</button>
         </div>
       </form>
-    </div>
-  </div>
-</div>
-
-<!-- Reports v3.4 -->
-<div class="modal-bg" id="reportsModal">
-  <div class="modal" style="max-width:1000px">
-    <div class="mhead sru-tech-bg">
-      <h2>التقارير — Reports</h2>
-      <button class="x" data-close="reportsModal" aria-label="إغلاق">×</button>
-    </div>
-    <div class="mbody">
-      <div class="rp-bar">
-        <select id="rpType" aria-label="نوع التقرير">
-          <option value="summary">ملخص حسب المبنى</option>
-          <option value="category">ملخص حسب التصنيف</option>
-          <option value="nodev">القاعات بلا أجهزة</option>
-          <option value="devices">جرد الأجهزة</option>
-          <option value="rooms">قائمة القاعات الكاملة</option>
-        </select>
-        <label class="rp-chk"><input type="checkbox" id="rpFiltered"> تطبيق الفلاتر الحالية</label>
-        <button type="button" class="btn btn-ghost" id="rpCsv">تصدير Excel (CSV)</button>
-        <button type="button" class="btn" id="rpPrint">طباعة / PDF</button>
-      </div>
-      <div id="rpOut"></div>
     </div>
   </div>
 </div>
