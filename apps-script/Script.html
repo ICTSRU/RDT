@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "3.2";
+var APPV = "3.3";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -71,9 +71,18 @@ function renderTabs(){
   }).join("");
   $$("#tabs .tab").forEach(function(b){b.onclick=function(){state.cat=b.dataset.cat;renderTabs();render();};});
 }
+function devKey(n){ return String(n||"").replace(/\s+/g," ").trim(); }
+function fillDeviceFilter(){
+  var sel=$("#fDevice"), cur=sel.value, cnt={};
+  state.rooms.forEach(function(r){ var seen={}; parseDevices(r.Devices).forEach(function(d){ var k=devKey(d.name); if(k&&!seen[k.toLowerCase()]){ seen[k.toLowerCase()]=1; cnt[k]=(cnt[k]||0)+1; } }); });
+  var keys=Object.keys(cnt).sort(function(a,b){return a.localeCompare(b,"ar");});
+  sel.innerHTML='<option value="">كل الأجهزة</option><option value="__none">بلا أجهزة</option>'
+    +keys.map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+cnt[k]+')</option>';}).join("");
+  sel.value=(cur&&(cur==="__none"||cnt[cur]))?cur:"";
+}
 function currentList(){
   var q=($("#q").value||"").trim().toLowerCase();
-  var fb=(state.view==="explorer")?"":$("#fBuilding").value, fg=$("#fGender").value, fs=$("#fStatus").value;  // explorer: building comes from its tabs
+  var fb=(state.view==="explorer")?"":$("#fBuilding").value, fg=$("#fGender").value, fs=$("#fStatus").value, fd=$("#fDevice").value;  // explorer: building comes from its tabs
   var kf=state.kpi && KPI_FILTERS[state.kpi] ? KPI_FILTERS[state.kpi].f : null;
   return state.rooms.filter(function(r){
     if(kf && !kf(r)) return false;
@@ -81,6 +90,9 @@ function currentList(){
     if(fb && baseBld(r.Building)!==fb) return false;
     if(fg && r.Gender!==fg) return false;
     if(fs && r.Status!==fs) return false;
+    if(fd){ var ds=parseDevices(r.Devices);
+      if(fd==="__none"){ if(ds.length) return false; }
+      else if(!ds.some(function(d){return devKey(d.name).toLowerCase()===fd.toLowerCase();})) return false; }
     if(q){ var hay=(r.RoomName+" "+r.Building+" "+r.Devices+" "+r.SourceType+" "+r.RoomID+" "+r.Floor).toLowerCase();
            if(hay.indexOf(q)<0) return false; }
     return true;
@@ -158,6 +170,7 @@ function render(){
   }
   // explorer <-> dropdown sync: a building chosen in the dropdown opens that building's tab
   if(state.view==="explorer" && $("#fBuilding").value) state.building=$("#fBuilding").value;
+  fillDeviceFilter();
   var list=sorted(currentList());
   $("#count").textContent=list.length+" قاعة";
   var kb=$("#kpiBanner");
@@ -571,7 +584,7 @@ function boot(){
   $("#gate-itoc").src=LOGO_BASE+"logo-itoc.png"; $("#gate-itoc").onerror=function(){this.style.display="none";};
   $("#itoc-link").href=ITOC_HUB;
   $("#appMark").innerHTML=ICN.twin;
-  ["q","fBuilding","fGender","fStatus"].forEach(function(id){
+  ["q","fBuilding","fGender","fStatus","fDevice"].forEach(function(id){
     var el=$("#"+id); el.addEventListener(id==="q"?"input":"change",render);});
   var sv=loadView(); if(sv==="console"||sv==="explorer"||sv==="gallery") state.view=sv;
   $$(".vbtn").forEach(function(b){ b.onclick=function(){ setView(b.dataset.view); }; });
