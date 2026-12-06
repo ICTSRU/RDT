@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.8";
+var APPV = "4.9";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -172,6 +172,8 @@ function renderKPIs(){
 }
 
 function renderSwitch(){
+  var tk=state.view==="tickets";   // rooms KPIs, filters and sort are room tools — hidden on the tickets page
+  ["#kpis",".fpanel",".sortlbl","#kpiBanner"].forEach(function(s){ var el=$(s); if(el) el.classList.toggle("tk-hide",tk); });
   $$(".vbtn").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.view===state.view?"true":"false"); });
 }
 function setView(v){ state.view=v; saveView(v); renderSwitch(); render(); }
@@ -604,7 +606,7 @@ function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذ�
 function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return !tkClosed(t);}).length, b=$("#tkBadge");
   if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
 function tkFiltered(){
-  var q=($("#q").value||"").trim().toLowerCase(), fb=$("#fBuilding").value;
+  var q="", fb="";   // v4.9: room filters are hidden on this page and no longer apply to tickets
   return (state.tickets||[]).filter(function(t){
     if(fb && baseBld(t.Building)!==fb) return false;
     if(q && (t.TicketID+" "+t.RoomName+" "+t.DeviceName+" "+t.Title+" "+t.Description+" "+t.Reporter+" "+t.AssignedTo+" "+t.Category).toLowerCase().indexOf(q)<0) return false;
