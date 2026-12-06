@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '4.1';
+var APP_VERSION = '4.2';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -321,4 +321,100 @@ function seedRooms(){
   if(sh.getLastRow() > 1) sh.getRange(2,1,sh.getLastRow()-1,ROOM_COLS.length).clearContent();
   var rows = SEED.map(function(o){ return ROOM_COLS.map(function(c){ return o[c]!=null?o[c]:''; }); });
   if(rows.length) sh.getRange(2,1,rows.length,ROOM_COLS.length).setValues(rows);
+}
+
+// ============================================================
+// v4.2 · Tickets (البلاغات) — submit, follow up, close, report
+// Anyone signed in can submit and follow their own tickets;
+// editor/tech/admin (perm "edit") see all tickets and manage them.
+// ============================================================
+var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
+                   'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
+                   'ClosedAt','ClosedBy','Resolution','History'];
+var TICKET_STATUS = ['جديد','قيد المعالجة','معلّق','مغلق'];
+var TICKET_PRIO   = ['عاجل','عالي','متوسط','منخفض'];
+function ticketsSheet_(){
+  var sh = sheet_('Tickets', TICKET_COLS);
+  var lastCol = Math.max(sh.getLastColumn(),1), head = sh.getRange(1,1,1,lastCol).getValues()[0];
+  var miss = TICKET_COLS.filter(function(c){ return head.indexOf(c) < 0; });
+  if(miss.length) sh.getRange(1,lastCol+1,1,miss.length).setValues([miss]);
+  return sh;
+}
+function readTickets_(){
+  var sh = ticketsSheet_(), v = sh.getDataRange().getValues(); if(v.length < 2) return [];
+  var head = v[0], out = [];
+  for(var r=1;r<v.length;r++){ if(!v[r][head.indexOf('TicketID')]) continue;
+    var o = { _row:r+1 }; TICKET_COLS.forEach(function(c){ var i=head.indexOf(c); o[c] = i>=0 ? String(v[r][i]==null?'':v[r][i]) : ''; });
+    out.push(o); }
+  return out;
+}
+function writeTicket_(t){
+  var sh = ticketsSheet_(), head = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
+  var row = head.map(function(c){ return t[c] !== undefined ? t[c] : ''; });
+  if(t._row) sh.getRange(t._row,1,1,head.length).setValues([row]); else sh.appendRow(row);
+}
+function pubTicket_(t){ var o = {}; TICKET_COLS.forEach(function(c){ o[c]=t[c]; }); return o; }
+function hist_(t, email, act, text){
+  var h = []; try { h = JSON.parse(t.History || '[]'); } catch(e) {}
+  h.push({ at:nowStr_(), by:email, act:act, text:String(text||'').slice(0,1000) });
+  t.History = JSON.stringify(h);
+}
+function listTicketsSvc(){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  var all = can_(email,'edit');
+  var list = readTickets_().filter(function(t){ return all || t.Reporter.toLowerCase() === email; }).map(pubTicket_);
+  return { ok:true, tickets:list, manage:all, me:email };
+}
+function createTicketSvc(d){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  d = d || {};
+  var title = String(d.Title||'').trim().slice(0,150), desc = String(d.Description||'').trim().slice(0,3000);
+  if(!d.RoomID || !title) return { ok:false, error:'required' };
+  var room = listRooms_().filter(function(r){ return r.RoomID === d.RoomID; })[0];
+  if(!room) return { ok:false, error:'room' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var max = 0; readTickets_().forEach(function(t){ var m=/(\d+)$/.exec(t.TicketID); if(m) max=Math.max(max,parseInt(m[1],10)); });
+    var now = nowStr_();
+    var t = { TicketID:'T-'+('0000'+(max+1)).slice(-4), CreatedAt:now, Reporter:email,
+      RoomID:room.RoomID, RoomName:room.RoomName, Building:room.Building,
+      DeviceID:String(d.DeviceID||'').slice(0,40), DeviceName:String(d.DeviceName||'').slice(0,120),
+      Category:String(d.Category||'أخرى').slice(0,60), Priority: TICKET_PRIO.indexOf(d.Priority)>=0 ? d.Priority : 'متوسط',
+      Title:title, Description:desc, Status:'جديد', AssignedTo:'', UpdatedAt:now, UpdatedBy:email,
+      ClosedAt:'', ClosedBy:'', Resolution:'', History:'[]' };
+    hist_(t, email, 'إنشاء', title);
+    writeTicket_(t);
+  } finally { lock.releaseLock(); }
+  logAccess_(email, 'TicketCreate:' + t.TicketID);
+  var res = listTicketsSvc(); res.created = t.TicketID; return res;
+}
+// action: status | assign | note | close | reopen
+function updateTicketSvc(id, action, value, note){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  var t = readTickets_().filter(function(x){ return x.TicketID === id; })[0];
+  if(!t) return { ok:false, error:'notfound' };
+  var manage = can_(email,'edit'), own = t.Reporter.toLowerCase() === email;
+  if(!manage && !(own && action === 'note')) return { ok:false, error:'forbidden' };
+  value = String(value==null?'':value).trim(); note = String(note||'').trim();
+  if(action === 'status'){
+    if(TICKET_STATUS.indexOf(value) < 0 || value === 'مغلق') return { ok:false, error:'status' };
+    if(t.Status === 'مغلق') return { ok:false, error:'closed' };
+    hist_(t, email, 'الحالة: ' + t.Status + ' ← ' + value, note); t.Status = value;
+  } else if(action === 'assign'){
+    if(value && value.split('@')[1] !== ALLOWED_DOMAIN) return { ok:false, error:'domain' };
+    hist_(t, email, value ? 'إسناد إلى ' + value : 'إلغاء الإسناد', note); t.AssignedTo = value.toLowerCase();
+    if(value && t.Status === 'جديد') t.Status = 'قيد المعالجة';
+  } else if(action === 'note'){
+    if(!value) return { ok:false, error:'required' }; hist_(t, email, 'ملاحظة', value);
+  } else if(action === 'close'){
+    if(!value) return { ok:false, error:'resolution' };
+    t.Status = 'مغلق'; t.ClosedAt = nowStr_(); t.ClosedBy = email; t.Resolution = value.slice(0,2000);
+    hist_(t, email, 'إغلاق', value);
+  } else if(action === 'reopen'){
+    if(t.Status !== 'مغلق') return { ok:false, error:'status' };
+    t.Status = 'قيد المعالجة'; t.ClosedAt = ''; t.ClosedBy = ''; hist_(t, email, 'إعادة فتح', note || value);
+  } else return { ok:false, error:'action' };
+  t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
+  logAccess_(email, 'Ticket:' + id + ':' + action);
+  return listTicketsSvc();
 }

@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.1";
+var APPV = "4.2";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -46,6 +46,7 @@ function bootstrap(){
     $("#gate-email").textContent = b.email;
     $("#gate-err").textContent = "";
     enterApp();
+    if(state.view!=="tickets") tkLoad();   // tickets view loads them itself; others need the badge count
     if(b.migration && b.migration.changed){ toast("تم تعيين الدور تلقائياً لـ "+b.migration.changed+" قاعة حسب رقمها"); }
     else if(b.migration && b.migration.error){ toast("تعذّر تعيين الأدوار تلقائياً: "+b.migration.error); }
   }).catch(function(e){
@@ -191,7 +192,8 @@ function render(){
   if(state.kpi && state.kpi!=="cap"){ kb.innerHTML='تعرض الآن: <b>'+esc(KPI_FILTERS[state.kpi].t)+'</b> ('+list.length+') <button type="button" class="kclear">إلغاء التصفية ×</button>'; kb.classList.remove("hidden");
     kb.querySelector(".kclear").onclick=function(){ setKpi("all"); }; }
   else { kb.classList.add("hidden"); kb.innerHTML=""; }
-  if(state.view==="reports") renderReports();
+  if(state.view==="tickets") renderTickets();
+  else if(state.view==="reports") renderReports();
   else if(state.view==="explorer") renderExplorer(list);
   else if(state.view==="gallery") renderGallery(list);
   else renderConsole(list);
@@ -329,6 +331,7 @@ function renderGallery(list){
 
 function openDetail(id){
   var r=state.rooms.filter(function(x){return x.RoomID===id;})[0]; if(!r) return;
+  state.detailId=id;
   var photos=splitList(r.PhotoURLs), devices=parseDevices(r.Devices);
   $("#detailTitle").textContent=r.RoomName;
   var html="";
@@ -567,19 +570,171 @@ function renderReports(){
   $("#rpCsv").onclick=rpCsv; $("#rpPrint").onclick=rpPrint;
 }
 function rpStamp(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
-function rpCsv(){ var t=state.rpType, r=rpBuild(t), all=[r.head].concat(r.rows); if(r.foot) all.push(r.foot);
-  var csv="﻿"+all.map(function(a){return a.map(function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",");}).join("\r\n");
+function tableCsv(r,fname){ var all=[r.head].concat(r.rows); if(r.foot) all.push(r.foot);
+  var csv="\uFEFF"+all.map(function(a){return a.map(function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",");}).join("\r\n");
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  a.download="rooms-report-"+t+"-"+rpStamp()+".csv"; document.body.appendChild(a); a.click(); a.remove(); }
-function rpPrint(){ var t=state.rpType, r=rpBuild(t), w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
+  a.download=fname+"-"+rpStamp()+".csv"; document.body.appendChild(a); a.click(); a.remove(); }
+function rpCsv(){ tableCsv(rpBuild(state.rpType),"rooms-report-"+state.rpType); }
+function tablePrint(title,r,sub){ var w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
   var logo=LOGO_BASE;
-  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(RP_TITLES[t])+'</title>'
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title>'
    +'<style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#1f1530}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #5b2a86;padding-bottom:10px;margin-bottom:14px}header img{height:40px;margin-inline-start:8px}h1{font-size:18px;margin:0;color:#5b2a86}p{font-size:12px;color:#555}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #d9d0e6;padding:6px 8px;text-align:right}thead th{background:#5b2a86;color:#fff}tfoot th{background:#efe9f7}tr:nth-child(even) td{background:#faf8fd}footer{margin-top:16px;font-size:11px;color:#777;text-align:center}@page{size:A4 landscape;margin:12mm}</style></head><body>'
-   +'<header><div><h1>منصة القاعات الرقمية — '+esc(RP_TITLES[t])+'</h1><p>تاريخ التقرير: '+rpStamp()+' · '+r.rows.length+' صف'+(state.rpFiltered?' · حسب الفلاتر الحالية':'')+'</p></div>'
-   +'<div>'+(logo?'<img src="'+logo+'logo-sru.png" onerror="this.remove()"><img src="'+logo+'logo-ictd.png" onerror="this.remove()"><img src="'+logo+'logo-itoc.png" onerror="this.remove()">':'')+'</div></header>'
+   +'<header><div><h1>منصة القاعات الرقمية — '+esc(title)+'</h1><p>تاريخ التقرير: '+rpStamp()+' · '+r.rows.length+' صف'+(sub?' · '+esc(sub):'')+'</p></div>'
+   +'<div><img src="'+logo+'logo-sru.png" onerror="this.remove()"><img src="'+logo+'logo-ictd.png" onerror="this.remove()"><img src="'+logo+'logo-itoc.png" onerror="this.remove()"></div></header>'
    +rpTable(r)+'<footer>Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University</footer>'
    +'<script>window.onload=function(){setTimeout(function(){window.print();},400);}<\/script></body></html>');
   w.document.close(); }
+function rpPrint(){ tablePrint(RP_TITLES[state.rpType], rpBuild(state.rpType), state.rpFiltered?"حسب الفلاتر الحالية":""); }
+
+// ============ v4.2 · البلاغات ============
+state.tickets=null; state.tkManage=false; state.tkTab="list"; state.tkStatus="open"; state.tkReport="status";
+var TK_STATUS=["جديد","قيد المعالجة","معلّق","مغلق"], TK_PRIO=["عاجل","عالي","متوسط","منخفض"];
+var TK_SCLS={"جديد":"s-new","قيد المعالجة":"s-prog","معلّق":"s-hold","مغلق":"s-closed"};
+var TK_PCLS={"عاجل":"p-urg","عالي":"p-high","متوسط":"p-med","منخفض":"p-low"};
+var TK_ERR={required:"أكمل الحقول المطلوبة",room:"القاعة غير موجودة",forbidden:"ليست لديك صلاحية لهذا الإجراء",resolution:"اكتب وصف الحل قبل الإغلاق",domain:"البريد يجب أن يكون @sr.edu.sa",closed:"البلاغ مغلق — أعد فتحه أولاً"};
+function tkPill(s){ return '<span class="tkpill '+(TK_SCLS[s]||"")+'">'+esc(s)+'</span>'; }
+function tkPrio(p){ return '<span class="tkprio '+(TK_PCLS[p]||"")+'">'+esc(p)+'</span>'; }
+function tkDate(s){ var m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):?(\d\d)?/.exec(s||""); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null; }
+function tkHours(t){ var a=tkDate(t.CreatedAt), b=t.Status==="مغلق"?tkDate(t.ClosedAt):new Date(); return (a&&b)?Math.max(0,(b-a)/36e5):0; }
+function tkDur(h){ return h<1?Math.round(h*60)+" د":h<48?h.toFixed(1)+" س":(h/24).toFixed(1)+" يوم"; }
+function tkLoad(){ return run("listTicketsSvc").then(tkApply).catch(function(){ toast("تعذّر تحميل البلاغات"); }); }
+function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return false; }
+  state.tickets=res.tickets||[]; state.tkManage=!!res.manage; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
+function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return t.Status!=="مغلق";}).length, b=$("#tkBadge");
+  if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
+function tkFiltered(){
+  var q=($("#q").value||"").trim().toLowerCase(), fb=$("#fBuilding").value;
+  return (state.tickets||[]).filter(function(t){
+    if(fb && baseBld(t.Building)!==fb) return false;
+    if(q && (t.TicketID+" "+t.RoomName+" "+t.DeviceName+" "+t.Title+" "+t.Description+" "+t.Reporter+" "+t.AssignedTo+" "+t.Category).toLowerCase().indexOf(q)<0) return false;
+    return true; });
+}
+var TKR_TITLES={status:"البلاغات حسب الحالة",building:"البلاغات حسب المبنى",room:"القاعات الأكثر بلاغات",category:"البلاغات حسب نوع المشكلة",priority:"البلاغات حسب الأولوية",assignee:"أداء الفنيين",all:"سجل البلاغات الكامل"};
+function tkGroup(list,keyFn,label){
+  var g={}; list.forEach(function(t){ var k=keyFn(t)||"غير محدد", o=g[k]=g[k]||{k:k,n:0,open:0,closed:0,h:0};
+    o.n++; if(t.Status==="مغلق"){ o.closed++; o.h+=tkHours(t); } else o.open++; });
+  var rows=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return b.n-a.n;});
+  var T={k:"الإجمالي",n:0,open:0,closed:0,h:0}; rows.forEach(function(o){T.n+=o.n;T.open+=o.open;T.closed+=o.closed;T.h+=o.h;});
+  function line(o){ return [o.k,o.n,o.open,o.closed,(o.n?Math.round(o.closed*100/o.n):0)+"%",o.closed?tkDur(o.h/o.closed):"—"]; }
+  return {head:[label,"الإجمالي","مفتوحة","مغلقة","نسبة الإغلاق","متوسط مدة الإغلاق"],rows:rows.map(line),foot:line(T)};
+}
+function tkReportBuild(k){
+  var L=tkFiltered();
+  if(k==="status"){ var r=tkGroup(L,function(t){return t.Status;},"الحالة"); r.rows.sort(function(a,b){return TK_STATUS.indexOf(a[0])-TK_STATUS.indexOf(b[0]);}); r.head=["الحالة","العدد"]; r.rows=r.rows.map(function(x){return [x[0],x[1]];}); r.foot=["الإجمالي",L.length]; return r; }
+  if(k==="building") return tkGroup(L,function(t){return baseBld(t.Building);},"المبنى");
+  if(k==="room"){ var r2=tkGroup(L,function(t){return t.RoomName;},"القاعة"); r2.rows=r2.rows.slice(0,30); return r2; }
+  if(k==="category") return tkGroup(L,function(t){return t.Category;},"نوع المشكلة");
+  if(k==="priority"){ var r3=tkGroup(L,function(t){return t.Priority;},"الأولوية"); r3.rows.sort(function(a,b){return TK_PRIO.indexOf(a[0])-TK_PRIO.indexOf(b[0]);}); return r3; }
+  if(k==="assignee") return tkGroup(L,function(t){return t.AssignedTo||"غير مُسند";},"الفني");
+  return {head:["الرقم","التاريخ","المبلّغ","القاعة","المبنى","الجهاز","النوع","الأولوية","العنوان","الحالة","المسند إليه","تاريخ الإغلاق","المدة","الحل"],
+    rows:L.map(function(t){return [t.TicketID,t.CreatedAt,t.Reporter,t.RoomName,baseBld(t.Building),t.DeviceName,t.Category,t.Priority,t.Title,t.Status,t.AssignedTo,t.ClosedAt,tkDur(tkHours(t)),t.Resolution];})};
+}
+function renderTickets(){
+  var host=$("#viewHost");
+  if(state.tickets===null){ host.innerHTML='<div class="empty">جارٍ تحميل البلاغات…</div>'; tkLoad(); return; }
+  var L=tkFiltered(), c={total:L.length}; TK_STATUS.forEach(function(s){c[s]=0;}); var hs=0,nc=0;
+  L.forEach(function(t){ c[t.Status]=(c[t.Status]||0)+1; if(t.Status==="مغلق"){ hs+=tkHours(t); nc++; } });
+  var urgent=L.filter(function(t){return t.Status!=="مغلق" && t.Priority==="عاجل";}).length;
+  var tiles='<div class="rp-tiles">'
+    +'<div class="rp-tile"><div class="l">إجمالي البلاغات</div><div class="v">'+c.total+'</div></div>'
+    +'<div class="rp-tile tk-new"><div class="l">جديد</div><div class="v">'+c["جديد"]+'</div></div>'
+    +'<div class="rp-tile tk-prog"><div class="l">قيد المعالجة</div><div class="v">'+c["قيد المعالجة"]+'</div></div>'
+    +'<div class="rp-tile tk-hold"><div class="l">معلّق</div><div class="v">'+c["معلّق"]+'</div></div>'
+    +'<div class="rp-tile ok"><div class="l">مغلق</div><div class="v">'+c["مغلق"]+'</div></div>'
+    +'<div class="rp-tile no"><div class="l">عاجل مفتوح</div><div class="v">'+urgent+'</div></div>'
+    +'<div class="rp-tile"><div class="l">متوسط مدة الإغلاق</div><div class="v">'+(nc?tkDur(hs/nc):"—")+'</div></div></div>';
+  var head='<div class="tk-head"><nav class="rp-tabs"><button type="button" class="rp-tab" data-tk="list" aria-pressed="'+(state.tkTab==="list")+'">قائمة البلاغات</button>'
+    +'<button type="button" class="rp-tab" data-tk="reports" aria-pressed="'+(state.tkTab==="reports")+'">تقارير البلاغات</button></nav>'
+    +'<span class="spacer"></span><button type="button" class="btn btn-primary" id="tkNew">＋ بلاغ جديد</button></div>'
+    +(state.tkManage?'':'<p class="fhint">تعرض هذه الصفحة البلاغات التي قدّمتها أنت. فريق الدعم يتابعها ويغلقها.</p>');
+  var body;
+  if(state.tkTab==="reports"){
+    var r=tkReportBuild(state.tkReport);
+    body='<nav class="rp-tabs">'+Object.keys(TKR_TITLES).map(function(k){return '<button type="button" class="rp-tab tkr" data-r="'+k+'" aria-pressed="'+(k===state.tkReport)+'">'+esc(TKR_TITLES[k])+'</button>';}).join("")+'</nav>'
+      +'<div class="rp-bar"><span class="spacer"></span><button type="button" class="btn btn-ghost" id="tkCsv">تصدير Excel (CSV)</button><button type="button" class="btn" id="tkPrint">طباعة / PDF</button></div>'
+      +'<div class="tcard"><p class="rp-meta">'+esc(TKR_TITLES[state.tkReport])+' · '+r.rows.length+' صف</p>'+rpTable(r)+'</div>';
+  } else {
+    var opts=[{k:"open",t:"المفتوحة"},{k:"",t:"الكل"}].concat(TK_STATUS.map(function(s){return {k:s,t:s};}));
+    var S2=L.filter(function(t){ return state.tkStatus==="open"? t.Status!=="مغلق" : (!state.tkStatus || t.Status===state.tkStatus); })
+      .sort(function(a,b){ var pa=TK_PRIO.indexOf(a.Priority),pb=TK_PRIO.indexOf(b.Priority); return (a.Status==="مغلق")-(b.Status==="مغلق") || pa-pb || (b.CreatedAt>a.CreatedAt?1:-1); });
+    body='<nav class="floortabs">'+opts.map(function(o){ var n=o.k==="open"?L.length-c["مغلق"]:(o.k?c[o.k]:L.length);
+        return '<button type="button" class="ftab tks" data-s="'+esc(o.k)+'" aria-pressed="'+(o.k===state.tkStatus)+'">'+esc(o.t)+'<span class="n">'+(n||0)+'</span></button>'; }).join("")+'</nav>'
+      +(S2.length?'<div class="tcard"><div class="twrap"><table class="rtable tktable"><thead><tr><th>الرقم</th><th>التاريخ</th><th>القاعة</th><th>الجهاز</th><th>العنوان</th><th>الأولوية</th><th>الحالة</th><th>المسند إليه</th><th>المدة</th></tr></thead><tbody>'
+        +S2.map(function(t){ return '<tr class="tkrow" data-id="'+esc(t.TicketID)+'" tabindex="0"><td class="ltr"><b>'+esc(t.TicketID)+'</b></td><td class="ltr muted">'+esc(t.CreatedAt.slice(0,16))+'</td>'
+          +'<td>'+esc(t.RoomName)+'</td><td>'+esc(t.DeviceName||"—")+'</td><td>'+esc(t.Title)+'</td><td>'+tkPrio(t.Priority)+'</td><td>'+tkPill(t.Status)+'</td>'
+          +'<td class="ltr">'+esc(t.AssignedTo||"—")+'</td><td>'+tkDur(tkHours(t))+'</td></tr>'; }).join("")
+        +'</tbody></table></div></div>':'<div class="empty">لا توجد بلاغات في هذا الاختيار.</div>');
+  }
+  host.innerHTML='<section class="rp-page">'+tiles+head+body+'</section>';
+  $$("#viewHost [data-tk]").forEach(function(b){ b.onclick=function(){ state.tkTab=b.dataset.tk; renderTickets(); }; });
+  $$("#viewHost .tkr").forEach(function(b){ b.onclick=function(){ state.tkReport=b.dataset.r; renderTickets(); }; });
+  $$("#viewHost .tks").forEach(function(b){ b.onclick=function(){ state.tkStatus=b.dataset.s; renderTickets(); }; });
+  $$("#viewHost .tkrow").forEach(function(tr){ tr.onclick=function(){ openTicket(tr.dataset.id); }; tr.onkeydown=function(e){ if(e.key==="Enter") openTicket(tr.dataset.id); }; });
+  $("#tkNew").onclick=function(){ openTicketForm(""); };
+  if($("#tkCsv")){ $("#tkCsv").onclick=function(){ tableCsv(tkReportBuild(state.tkReport),"tickets-"+state.tkReport); };
+                   $("#tkPrint").onclick=function(){ tablePrint(TKR_TITLES[state.tkReport],tkReportBuild(state.tkReport),""); }; }
+}
+function tkFillDevices(roomId,sel){
+  var r=state.rooms.filter(function(x){return x.RoomID===roomId;})[0], ds=r?parseDevices(r.Devices):[];
+  $("#tkDevice").innerHTML='<option value="">— القاعة عامة / غير محدد —</option>'+ds.map(function(d,i){
+    return '<option value="'+esc(d.did||("i"+i))+'">'+esc(d.name||"جهاز")+(d.model?" · "+esc(d.model):"")+'</option>'; }).join("");
+  if(sel) $("#tkDevice").value=sel;
+}
+function openTicketForm(roomId){
+  var rooms=state.rooms.slice().sort(function(a,b){return String(a.RoomName).localeCompare(b.RoomName,"ar");});
+  $("#tkRoom").innerHTML='<option value="">اختر القاعة…</option>'+rooms.map(function(r){
+    return '<option value="'+esc(r.RoomID)+'">'+esc(r.RoomName)+' — '+esc(baseBld(r.Building)||"")+'</option>'; }).join("");
+  $("#tkForm").reset(); $("#tkRoom").value=roomId||""; tkFillDevices(roomId||"");
+  closeModal("detailModal"); openModal("tkFormModal");
+}
+function submitTicket(e){
+  e.preventDefault();
+  var dsel=$("#tkDevice"), dname=dsel.value?dsel.options[dsel.selectedIndex].text:"";
+  var d={RoomID:$("#tkRoom").value,DeviceID:dsel.value,DeviceName:dname,Category:$("#tkCat").value,Priority:$("#tkPrio").value,
+         Title:$("#tkTitle").value.trim(),Description:$("#tkDesc").value.trim()};
+  if(!d.RoomID||!d.Title){ toast(TK_ERR.required); return; }
+  var btn=$("#tkSubmit"); btn.disabled=true;
+  run("createTicketSvc",d).then(function(res){ btn.disabled=false;
+    if(tkApply(res)){ closeModal("tkFormModal"); toast("تم إرسال البلاغ "+res.created); if(state.view!=="tickets"){ setView("tickets"); } } })
+   .catch(function(){ btn.disabled=false; toast("تعذّر إرسال البلاغ"); });
+}
+function openTicket(id){
+  var t=(state.tickets||[]).filter(function(x){return x.TicketID===id;})[0]; if(!t) return;
+  var h=[]; try{ h=JSON.parse(t.History||"[]"); }catch(e){}
+  var info='<div class="tkinfo">'
+    +[["الحالة",tkPill(t.Status)],["الأولوية",tkPrio(t.Priority)],["القاعة",esc(t.RoomName)],["المبنى",'<span dir="ltr">'+esc(t.Building||"—")+'</span>'],
+      ["الجهاز",esc(t.DeviceName||"—")],["نوع المشكلة",esc(t.Category)],["المبلّغ",'<span dir="ltr">'+esc(t.Reporter)+'</span>'],["التاريخ",'<span dir="ltr">'+esc(t.CreatedAt)+'</span>'],
+      ["المسند إليه",'<span dir="ltr">'+esc(t.AssignedTo||"—")+'</span>'],["المدة",tkDur(tkHours(t))]]
+      .map(function(x){return '<div><span class="l">'+x[0]+'</span><span>'+x[1]+'</span></div>';}).join("")+'</div>'
+    +(t.Description?'<div class="section-title">التفاصيل</div><p class="tkdesc">'+esc(t.Description)+'</p>':'')
+    +(t.Status==="مغلق"?'<div class="tkres"><b>الحل:</b> '+esc(t.Resolution)+'<div class="muted">أُغلق '+esc(t.ClosedAt)+' · <span dir="ltr">'+esc(t.ClosedBy)+'</span></div></div>':'');
+  var act='';
+  if(state.tkManage){
+    if(t.Status!=="مغلق"){
+      act='<div class="section-title">إجراءات</div><div class="tkact">'
+        +'<div class="field"><label>تغيير الحالة</label><select id="tkSt">'+TK_STATUS.filter(function(s){return s!=="مغلق";}).map(function(s){return '<option'+(s===t.Status?' selected':'')+'>'+s+'</option>';}).join("")+'</select></div>'
+        +'<div class="field"><label>إسناد إلى (بريد @sr.edu.sa)</label><input id="tkAs" dir="ltr" value="'+esc(t.AssignedTo)+'" placeholder="name@sr.edu.sa"></div>'
+        +'<div class="field full"><label>ملاحظة / وصف الحل</label><textarea id="tkNote" placeholder="ما الذي تم؟"></textarea></div></div>'
+        +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-a="status">حفظ الحالة</button><button type="button" class="btn btn-ghost" data-a="assign">حفظ الإسناد</button>'
+        +'<button type="button" class="btn btn-ghost" data-a="note">إضافة ملاحظة</button><button type="button" class="btn tk-close" data-a="close">✓ إغلاق البلاغ</button></div>';
+    } else act='<div class="form-actions"><textarea id="tkNote" class="tkre" placeholder="سبب إعادة الفتح"></textarea><button type="button" class="btn btn-ghost" data-a="reopen">إعادة فتح البلاغ</button></div>';
+  } else if(t.Status!=="مغلق"){
+    act='<div class="section-title">إضافة معلومة</div><div class="field full"><textarea id="tkNote" placeholder="معلومة إضافية لفريق الدعم"></textarea></div><div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إرسال</button></div>';
+  }
+  var hist='<div class="section-title">سجل المتابعة ('+h.length+')</div><ol class="tkhist">'+h.slice().reverse().map(function(x){
+    return '<li><div><b>'+esc(x.act)+'</b> <span class="muted" dir="ltr">'+esc(x.at)+' · '+esc(x.by)+'</span></div>'+(x.text&&x.act!=="إنشاء"?'<div>'+esc(x.text)+'</div>':'')+'</li>'; }).join("")+'</ol>';
+  $("#tkTitleH").textContent=t.TicketID+" — "+t.Title;
+  $("#tkBody").innerHTML=info+act+hist;
+  $$("#tkBody [data-a]").forEach(function(b){ b.onclick=function(){
+    var a=b.dataset.a, note=($("#tkNote")&&$("#tkNote").value||"").trim(), val="";
+    if(a==="status") val=$("#tkSt").value; else if(a==="assign") val=$("#tkAs").value.trim();
+    else if(a==="note"||a==="close"){ val=note; note=""; if(!val){ toast(a==="close"?TK_ERR.resolution:"اكتب الملاحظة أولاً"); return; } }
+    else if(a==="reopen"){ val=note; }
+    b.disabled=true;
+    run("updateTicketSvc",t.TicketID,a,val,note).then(function(res){ if(tkApply(res)){ toast(a==="close"?"تم إغلاق البلاغ":"تم الحفظ"); openTicket(t.TicketID); } else b.disabled=false; })
+      .catch(function(){ b.disabled=false; toast("تعذّر الحفظ"); }); }; });
+  openModal("tkModal");
+}
 function openUsers(){ $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
 function renderUsers(res){
   if(!res||!res.ok){ toast(USER_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return; }
@@ -622,13 +777,15 @@ function boot(){
   $("#appMark").innerHTML=ICN.twin;
   ["q","fBuilding","fGender","fStatus","fDevice"].forEach(function(id){
     var el=$("#"+id); el.addEventListener(id==="q"?"input":"change",render);});
-  var sv=loadView(); if(sv==="console"||sv==="explorer"||sv==="gallery"||sv==="reports") state.view=sv;
+  var sv=loadView(); if(sv==="console"||sv==="explorer"||sv==="gallery"||sv==="reports"||sv==="tickets") state.view=sv;
   $$(".vbtn").forEach(function(b){ b.onclick=function(){ setView(b.dataset.view); }; });
   $("#fSort").addEventListener("change",render);
   $("#addRoomBtn").onclick=function(){openForm(null);};
   $("#addDeviceBtn").onclick=addDevice;
   $("#usersBtn").onclick=openUsers;
   $("#clearFilters").onclick=clearAllFilters;
+  $("#tkForm").addEventListener("submit",submitTicket); $("#tkRoom").onchange=function(){ tkFillDevices(this.value); };
+  $("#detailReport").onclick=function(){ openTicketForm(state.detailId||""); };
   var QPH={all:"بحث: اسم القاعة، مبنى، جهاز…",room:"اكتب اسم القاعة أو رقمها… مثل 2106 أو طويق",device:"اكتب اسم الجهاز أو الموديل أو IP أو MAC…"};
   $("#qMode").onchange=function(){ $("#q").placeholder=QPH[this.value]; $("#q").focus(); render(); };
 
