@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.5";
+var APPV = "4.6";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -686,6 +686,7 @@ function openTicketForm(roomId){
     return '<option value="'+esc(r.RoomID)+'">'+esc(r.RoomName)+' — '+esc(baseBld(r.Building)||"")+'</option>'; }).join("");
   $("#tkForm").reset(); $("#tkRoom").value=roomId||""; tkFillDevices(roomId||"");
   var r0=state.rooms.filter(function(x){return x.RoomID===roomId;})[0]; $("#tkRoomQ").value=r0?tkRoomLabel(r0):""; tkHideList();
+  $("#tkRoomQ").classList.toggle("picked",!!r0); $("#tkReporter").value=state.email||"";
   closeModal("detailModal"); openModal("tkFormModal");
 }
 function tkRoomLabel(r){ return r.RoomName+" — "+(baseBld(r.Building)||""); }
