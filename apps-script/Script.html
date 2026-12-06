@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.9";
+var APPV = "5.0";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -589,7 +589,7 @@ function tablePrint(title,r,sub){ var w=window.open("","_blank"); if(!w){ toast(
 function rpPrint(){ tablePrint(RP_TITLES[state.rpType], rpBuild(state.rpType), state.rpFiltered?"حسب الفلاتر الحالية":""); }
 
 // ============ v4.2 · البلاغات ============
-state.tickets=null; state.tkManage=false; state.tkTab="list"; state.tkStatus="open"; state.tkReport="status";
+state.tickets=null; state.tkQ=""; state.tkManage=false; state.tkTab="list"; state.tkStatus="open"; state.tkReport="status";
 var TK_STATUS=["جديد","قيد المعالجة","تحت الاختبار","معلّق","تم الإصلاح"], TK_DONE="تم الإصلاح", TK_PRIO=["عاجل","عالي","متوسط","منخفض"];
 var TK_SCLS={"جديد":"s-new","قيد المعالجة":"s-prog","تحت الاختبار":"s-test","معلّق":"s-hold","تم الإصلاح":"s-closed","مغلق":"s-closed"};
 function tkClosed(t){ return t.Status===TK_DONE||t.Status==="مغلق"; }
@@ -606,7 +606,7 @@ function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذ�
 function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return !tkClosed(t);}).length, b=$("#tkBadge");
   if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
 function tkFiltered(){
-  var q="", fb="";   // v4.9: room filters are hidden on this page and no longer apply to tickets
+  var q=(state.tkQ||"").trim().toLowerCase(), fb="";   // v5.0: the tickets page has its own search box
   return (state.tickets||[]).filter(function(t){
     if(fb && baseBld(t.Building)!==fb) return false;
     if(q && (t.TicketID+" "+t.RoomName+" "+t.DeviceName+" "+t.Title+" "+t.Description+" "+t.Reporter+" "+t.AssignedTo+" "+t.Category).toLowerCase().indexOf(q)<0) return false;
@@ -650,7 +650,9 @@ function renderTickets(){
     +tile("done-time","","متوسط مدة الإصلاح",nc?tkDur(hs/nc):"—")+'</div>';
   var head='<div class="tk-head"><nav class="rp-tabs"><button type="button" class="rp-tab" data-tk="list" aria-pressed="'+(state.tkTab==="list")+'">قائمة البلاغات</button>'
     +'<button type="button" class="rp-tab" data-tk="reports" aria-pressed="'+(state.tkTab==="reports")+'">تقارير البلاغات</button></nav>'
-    +'<span class="spacer"></span><button type="button" class="btn btn-primary" id="tkNew">＋ بلاغ جديد</button></div>'
+    +'<div class="tksearch"><input id="tkQ" type="search" value="'+esc(state.tkQ)+'" placeholder="ابحث برقم البلاغ، القاعة، الجهاز، العنوان، المبلّغ أو الفني…" aria-label="بحث في البلاغات">'
+    +(state.tkQ?'<span class="tkqn">'+L.length+' نتيجة</span>':'')+'</div>'
+    +'<button type="button" class="btn btn-primary" id="tkNew">＋ بلاغ جديد</button></div>'
     +(state.tkManage?'':'<p class="fhint">تعرض هذه الصفحة البلاغات التي قدّمتها أنت. فريق الدعم يتابعها ويغلقها.</p>');
   var body;
   if(state.tkTab==="reports"){
@@ -679,6 +681,7 @@ function renderTickets(){
   $$("#viewHost .tks").forEach(function(b){ b.onclick=function(){ state.tkStatus=b.dataset.s; renderTickets(); }; });
   $$("#viewHost .tkrow").forEach(function(tr){ tr.onclick=function(){ openTicket(tr.dataset.id); }; tr.onkeydown=function(e){ if(e.key==="Enter") openTicket(tr.dataset.id); }; });
   $("#tkNew").onclick=function(){ openTicketForm(""); };
+  var qi=$("#tkQ"); qi.oninput=function(){ state.tkQ=qi.value; renderTickets(); var n=$("#tkQ"); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
   if($("#tkCsv")){ $("#tkCsv").onclick=function(){ tableCsv(tkReportBuild(state.tkReport),"tickets-"+state.tkReport); };
                    $("#tkPrint").onclick=function(){ tablePrint(TKR_TITLES[state.tkReport],tkReportBuild(state.tkReport),""); }; }
 }
