@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.2";
+var APPV = "4.3";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -685,14 +685,39 @@ function openTicketForm(roomId){
   $("#tkRoom").innerHTML='<option value="">اختر القاعة…</option>'+rooms.map(function(r){
     return '<option value="'+esc(r.RoomID)+'">'+esc(r.RoomName)+' — '+esc(baseBld(r.Building)||"")+'</option>'; }).join("");
   $("#tkForm").reset(); $("#tkRoom").value=roomId||""; tkFillDevices(roomId||"");
+  var r0=state.rooms.filter(function(x){return x.RoomID===roomId;})[0]; $("#tkRoomQ").value=r0?tkRoomLabel(r0):""; tkHideList();
   closeModal("detailModal"); openModal("tkFormModal");
+}
+function tkRoomLabel(r){ return r.RoomName+" — "+(baseBld(r.Building)||""); }
+function tkHideList(){ $("#tkRoomList").classList.add("hidden"); $("#tkRoomQ").setAttribute("aria-expanded","false"); }
+function tkPickRoom(id){ var r=state.rooms.filter(function(x){return x.RoomID===id;})[0]; if(!r) return;
+  $("#tkRoom").value=id; $("#tkRoomQ").value=tkRoomLabel(r); tkFillDevices(id); tkHideList(); $("#tkRoomQ").classList.add("picked"); }
+function tkSearchRooms(){
+  var q=($("#tkRoomQ").value||"").trim().toLowerCase(); $("#tkRoom").value=""; $("#tkRoomQ").classList.remove("picked"); tkFillDevices("");
+  var L=state.rooms.filter(function(r){ return !q || (r.RoomName+" "+r.RoomID+" "+r.Building).toLowerCase().indexOf(q)>=0; })
+    .sort(function(a,b){ var an=String(a.RoomName).toLowerCase().indexOf(q), bn=String(b.RoomName).toLowerCase().indexOf(q); return (an<0?99:an)-(bn<0?99:bn) || String(a.RoomName).localeCompare(b.RoomName,"ar"); });
+  var ul=$("#tkRoomList");
+  ul.innerHTML=L.length? L.slice(0,40).map(function(r,i){ return '<li role="option" data-id="'+esc(r.RoomID)+'"'+(i===0?' class="act"':'')+'><b>'+esc(r.RoomName)+'</b><span dir="ltr">'+esc(baseBld(r.Building)||"")+(r.Floor?' · '+esc(r.Floor):'')+'</span></li>'; }).join("")
+    +(L.length>40?'<li class="more">… '+(L.length-40)+' نتيجة أخرى — اكتب أكثر لتضييق البحث</li>':'')
+    : '<li class="more">لا توجد قاعة مطابقة</li>';
+  ul.classList.remove("hidden"); $("#tkRoomQ").setAttribute("aria-expanded","true");
+  $$("#tkRoomList li[data-id]").forEach(function(li){ li.onmousedown=function(e){ e.preventDefault(); tkPickRoom(li.dataset.id); }; });
+}
+function tkRoomKeys(e){
+  var items=[].slice.call($$("#tkRoomList li[data-id]")), i=items.findIndex(function(x){return x.classList.contains("act");});
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if($("#tkRoomList").classList.contains("hidden")) return tkSearchRooms();
+    if(i>=0) items[i].classList.remove("act"); i=e.key==="ArrowDown"?Math.min(items.length-1,i+1):Math.max(0,i-1);
+    if(items[i]){ items[i].classList.add("act"); items[i].scrollIntoView({block:"nearest"}); } }
+  else if(e.key==="Enter"){ if(!$("#tkRoomList").classList.contains("hidden") && items[i>=0?i:0]){ e.preventDefault(); tkPickRoom(items[i>=0?i:0].dataset.id); } }
+  else if(e.key==="Escape"){ tkHideList(); }
 }
 function submitTicket(e){
   e.preventDefault();
   var dsel=$("#tkDevice"), dname=dsel.value?dsel.options[dsel.selectedIndex].text:"";
   var d={RoomID:$("#tkRoom").value,DeviceID:dsel.value,DeviceName:dname,Category:$("#tkCat").value,Priority:$("#tkPrio").value,
          Title:$("#tkTitle").value.trim(),Description:$("#tkDesc").value.trim()};
-  if(!d.RoomID||!d.Title){ toast(TK_ERR.required); return; }
+  if(!d.RoomID){ toast("اختر القاعة من قائمة نتائج البحث"); $("#tkRoomQ").focus(); return; }
+  if(!d.Title){ toast(TK_ERR.required); return; }
   var btn=$("#tkSubmit"); btn.disabled=true;
   run("createTicketSvc",d).then(function(res){ btn.disabled=false;
     if(tkApply(res)){ closeModal("tkFormModal"); toast("تم إرسال البلاغ "+res.created); if(state.view!=="tickets"){ setView("tickets"); } } })
@@ -784,7 +809,8 @@ function boot(){
   $("#addDeviceBtn").onclick=addDevice;
   $("#usersBtn").onclick=openUsers;
   $("#clearFilters").onclick=clearAllFilters;
-  $("#tkForm").addEventListener("submit",submitTicket); $("#tkRoom").onchange=function(){ tkFillDevices(this.value); };
+  $("#tkForm").addEventListener("submit",submitTicket); $("#tkRoomQ").addEventListener("input",tkSearchRooms); $("#tkRoomQ").addEventListener("focus",function(){ if(!$("#tkRoom").value) tkSearchRooms(); });
+  $("#tkRoomQ").addEventListener("keydown",tkRoomKeys); $("#tkRoomQ").addEventListener("blur",function(){ setTimeout(tkHideList,150); });
   $("#detailReport").onclick=function(){ openTicketForm(state.detailId||""); };
   var QPH={all:"بحث: اسم القاعة، مبنى، جهاز…",room:"اكتب اسم القاعة أو رقمها… مثل 2106 أو طويق",device:"اكتب اسم الجهاز أو الموديل أو IP أو MAC…"};
   $("#qMode").onchange=function(){ $("#q").placeholder=QPH[this.value]; $("#q").focus(); render(); };

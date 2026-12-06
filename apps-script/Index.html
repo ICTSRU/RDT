@@ -115,7 +115,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v4.2</span>
+    <span class="vbadge">Digital Rooms Platform · v4.3</span>
   </div>
 </footer>
 
@@ -210,7 +210,10 @@
     <div class="mbody">
       <form id="tkForm">
         <div class="form-grid">
-          <div class="field full"><label>القاعة *</label><select id="tkRoom" required></select></div>
+          <div class="field full tkcombo"><label for="tkRoomQ">القاعة * — اكتب الرقم أو الاسم</label>
+            <input id="tkRoomQ" autocomplete="off" placeholder="مثال: 2106 أو طويق أو Tutorials" role="combobox" aria-expanded="false" aria-controls="tkRoomList">
+            <ul id="tkRoomList" class="tkrlist hidden" role="listbox"></ul>
+            <select id="tkRoom" class="hidden" aria-hidden="true" tabindex="-1"></select></div>
           <div class="field"><label>الجهاز</label><select id="tkDevice"></select></div>
           <div class="field"><label>نوع المشكلة</label>
             <select id="tkCat"><option>عطل جهاز</option><option>العرض / البروجكتر</option><option>الصوت / المايكروفون</option><option>الشبكة / الإنترنت</option><option>الحاسب / البرامج</option><option>الكهرباء / الإضاءة</option><option>التكييف</option><option>أخرى</option></select></div>
