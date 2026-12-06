@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.4";
+var APPV = "4.5";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -738,10 +738,10 @@ function openTicket(id){
     if(t.Status!=="مغلق"){
       act='<div class="section-title">إجراءات</div><div class="tkact">'
         +'<div class="field"><label>تغيير الحالة</label><select id="tkSt">'+TK_STATUS.filter(function(s){return s!=="مغلق";}).map(function(s){return '<option'+(s===t.Status?' selected':'')+'>'+s+'</option>';}).join("")+'</select></div>'
-        +'<div class="field"><label>إسناد إلى (بريد @sr.edu.sa)</label><input id="tkAs" dir="ltr" value="'+esc(t.AssignedTo)+'" placeholder="name@sr.edu.sa"></div>'
-        +'<div class="field full"><label>ملاحظة / وصف الحل</label><textarea id="tkNote" placeholder="ما الذي تم؟"></textarea></div></div>'
-        +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-a="status">حفظ الحالة</button><button type="button" class="btn btn-ghost" data-a="assign">حفظ الإسناد</button>'
-        +'<button type="button" class="btn btn-ghost" data-a="note">إضافة ملاحظة</button><button type="button" class="btn tk-close" data-a="close">✓ إغلاق البلاغ</button></div>';
+        +'<div class="field"><label>إسناد إلى (بريد @sr.edu.sa)</label><input id="tkAs" dir="ltr" value="'+esc(t.AssignedTo)+'" placeholder="name@sr.edu.sa"></div></div>'
+        +'<div class="form-actions"><button type="button" class="btn btn-primary" data-a="update">💾 تحديث وحفظ</button></div>'
+        +'<div class="section-title">ملاحظة / وصف الحل</div><div class="field full"><textarea id="tkNote" placeholder="ما الذي تم؟ (يُكتب هنا وصف الحل قبل الإغلاق)"></textarea></div>'
+        +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إضافة ملاحظة</button><button type="button" class="btn tk-close" data-a="close">✓ إغلاق البلاغ</button></div>';
     } else act='<div class="form-actions"><textarea id="tkNote" class="tkre" placeholder="سبب إعادة الفتح"></textarea><button type="button" class="btn btn-ghost" data-a="reopen">إعادة فتح البلاغ</button></div>';
   } else if(t.Status!=="مغلق"){
     act='<div class="section-title">إضافة معلومة</div><div class="field full"><textarea id="tkNote" placeholder="معلومة إضافية لفريق الدعم"></textarea></div><div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إرسال</button></div>';
@@ -752,12 +752,26 @@ function openTicket(id){
   $("#tkBody").innerHTML=info+act+hist;
   $$("#tkBody [data-a]").forEach(function(b){ b.onclick=function(){
     var a=b.dataset.a, note=($("#tkNote")&&$("#tkNote").value||"").trim(), val="";
-    if(a==="status") val=$("#tkSt").value; else if(a==="assign") val=$("#tkAs").value.trim();
-    else if(a==="note"||a==="close"){ val=note; note=""; if(!val){ toast(a==="close"?TK_ERR.resolution:"اكتب الملاحظة أولاً"); return; } }
+    var done=function(res,msg){ if(tkApply(res)){ toast(msg); openTicket(t.TicketID); } else b.disabled=false; };
+    var fail=function(){ b.disabled=false; toast("تعذّر الحفظ"); };
+    if(a==="update"){
+      var st=$("#tkSt").value, as=$("#tkAs").value.trim().toLowerCase(), calls=[];
+      if(st!==t.Status) calls.push(["status",st]);
+      if(as!==(t.AssignedTo||"").toLowerCase()) calls.push(["assign",as]);
+      if(!calls.length){ toast("لا توجد تغييرات للحفظ"); return; }
+      b.disabled=true;
+      // assignment first: it may move «جديد» to «قيد المعالجة»; an explicit status choice then wins
+      calls.sort(function(x){ return x[0]==="assign"?-1:1; });
+      var p=Promise.resolve(null);
+      calls.forEach(function(c){ p=p.then(function(prev){ if(prev&&!prev.ok) return prev; return run("updateTicketSvc",t.TicketID,c[0],c[1],""); }); });
+      p.then(function(res){ done(res,"تم تحديث البلاغ وحفظه"); }).catch(fail);
+      return;
+    }
+    if(a==="note"||a==="close"){ val=note; note=""; if(!val){ toast(a==="close"?TK_ERR.resolution:"اكتب الملاحظة أولاً"); return; } }
     else if(a==="reopen"){ val=note; }
     b.disabled=true;
-    run("updateTicketSvc",t.TicketID,a,val,note).then(function(res){ if(tkApply(res)){ toast(a==="close"?"تم إغلاق البلاغ":"تم الحفظ"); openTicket(t.TicketID); } else b.disabled=false; })
-      .catch(function(){ b.disabled=false; toast("تعذّر الحفظ"); }); }; });
+    run("updateTicketSvc",t.TicketID,a,val,note).then(function(res){ done(res,a==="close"?"تم إغلاق البلاغ":"تم الحفظ"); }).catch(fail);
+  }; });
   openModal("tkModal");
 }
 function openUsers(){ $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
