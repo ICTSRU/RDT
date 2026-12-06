@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.3";
+var APPV = "4.4";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -665,7 +665,7 @@ function renderTickets(){
           +'<td class="ltr">'+esc(t.AssignedTo||"—")+'</td><td>'+tkDur(tkHours(t))+'</td></tr>'; }).join("")
         +'</tbody></table></div></div>':'<div class="empty">لا توجد بلاغات في هذا الاختيار.</div>');
   }
-  host.innerHTML='<section class="rp-page">'+tiles+head+body+'</section>';
+  host.innerHTML='<section class="rp-page tk-page"><div class="tk-banner"><span class="tk-ico" aria-hidden="true">⚠</span><div><h2>مركز البلاغات</h2><p>تقديم بلاغات الأعطال في القاعات ومتابعتها حتى الإغلاق</p></div></div>'+tiles+head+body+'</section>';
   $$("#viewHost [data-tk]").forEach(function(b){ b.onclick=function(){ state.tkTab=b.dataset.tk; renderTickets(); }; });
   $$("#viewHost .tkr").forEach(function(b){ b.onclick=function(){ state.tkReport=b.dataset.r; renderTickets(); }; });
   $$("#viewHost .tks").forEach(function(b){ b.onclick=function(){ state.tkStatus=b.dataset.s; renderTickets(); }; });
