@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "4.6";
+var APPV = "4.7";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -588,19 +588,20 @@ function rpPrint(){ tablePrint(RP_TITLES[state.rpType], rpBuild(state.rpType), s
 
 // ============ v4.2 · البلاغات ============
 state.tickets=null; state.tkManage=false; state.tkTab="list"; state.tkStatus="open"; state.tkReport="status";
-var TK_STATUS=["جديد","قيد المعالجة","معلّق","مغلق"], TK_PRIO=["عاجل","عالي","متوسط","منخفض"];
-var TK_SCLS={"جديد":"s-new","قيد المعالجة":"s-prog","معلّق":"s-hold","مغلق":"s-closed"};
+var TK_STATUS=["جديد","قيد المعالجة","تحت الاختبار","معلّق","تم الإصلاح"], TK_DONE="تم الإصلاح", TK_PRIO=["عاجل","عالي","متوسط","منخفض"];
+var TK_SCLS={"جديد":"s-new","قيد المعالجة":"s-prog","تحت الاختبار":"s-test","معلّق":"s-hold","تم الإصلاح":"s-closed","مغلق":"s-closed"};
+function tkClosed(t){ return t.Status===TK_DONE||t.Status==="مغلق"; }
 var TK_PCLS={"عاجل":"p-urg","عالي":"p-high","متوسط":"p-med","منخفض":"p-low"};
 var TK_ERR={required:"أكمل الحقول المطلوبة",room:"القاعة غير موجودة",forbidden:"ليست لديك صلاحية لهذا الإجراء",resolution:"اكتب وصف الحل قبل الإغلاق",domain:"البريد يجب أن يكون @sr.edu.sa",closed:"البلاغ مغلق — أعد فتحه أولاً"};
 function tkPill(s){ return '<span class="tkpill '+(TK_SCLS[s]||"")+'">'+esc(s)+'</span>'; }
 function tkPrio(p){ return '<span class="tkprio '+(TK_PCLS[p]||"")+'">'+esc(p)+'</span>'; }
 function tkDate(s){ var m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):?(\d\d)?/.exec(s||""); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null; }
-function tkHours(t){ var a=tkDate(t.CreatedAt), b=t.Status==="مغلق"?tkDate(t.ClosedAt):new Date(); return (a&&b)?Math.max(0,(b-a)/36e5):0; }
+function tkHours(t){ var a=tkDate(t.CreatedAt), b=tkClosed(t)?tkDate(t.ClosedAt):new Date(); return (a&&b)?Math.max(0,(b-a)/36e5):0; }
 function tkDur(h){ return h<1?Math.round(h*60)+" د":h<48?h.toFixed(1)+" س":(h/24).toFixed(1)+" يوم"; }
 function tkLoad(){ return run("listTicketsSvc").then(tkApply).catch(function(){ toast("تعذّر تحميل البلاغات"); }); }
 function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return false; }
   state.tickets=res.tickets||[]; state.tkManage=!!res.manage; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
-function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return t.Status!=="مغلق";}).length, b=$("#tkBadge");
+function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return !tkClosed(t);}).length, b=$("#tkBadge");
   if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
 function tkFiltered(){
   var q=($("#q").value||"").trim().toLowerCase(), fb=$("#fBuilding").value;
@@ -612,11 +613,11 @@ function tkFiltered(){
 var TKR_TITLES={status:"البلاغات حسب الحالة",building:"البلاغات حسب المبنى",room:"القاعات الأكثر بلاغات",category:"البلاغات حسب نوع المشكلة",priority:"البلاغات حسب الأولوية",assignee:"أداء الفنيين",all:"سجل البلاغات الكامل"};
 function tkGroup(list,keyFn,label){
   var g={}; list.forEach(function(t){ var k=keyFn(t)||"غير محدد", o=g[k]=g[k]||{k:k,n:0,open:0,closed:0,h:0};
-    o.n++; if(t.Status==="مغلق"){ o.closed++; o.h+=tkHours(t); } else o.open++; });
+    o.n++; if(tkClosed(t)){ o.closed++; o.h+=tkHours(t); } else o.open++; });
   var rows=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return b.n-a.n;});
   var T={k:"الإجمالي",n:0,open:0,closed:0,h:0}; rows.forEach(function(o){T.n+=o.n;T.open+=o.open;T.closed+=o.closed;T.h+=o.h;});
   function line(o){ return [o.k,o.n,o.open,o.closed,(o.n?Math.round(o.closed*100/o.n):0)+"%",o.closed?tkDur(o.h/o.closed):"—"]; }
-  return {head:[label,"الإجمالي","مفتوحة","مغلقة","نسبة الإغلاق","متوسط مدة الإغلاق"],rows:rows.map(line),foot:line(T)};
+  return {head:[label,"الإجمالي","مفتوحة","تم الإصلاح","نسبة الإصلاح","متوسط مدة الإصلاح"],rows:rows.map(line),foot:line(T)};
 }
 function tkReportBuild(k){
   var L=tkFiltered();
@@ -633,16 +634,17 @@ function renderTickets(){
   var host=$("#viewHost");
   if(state.tickets===null){ host.innerHTML='<div class="empty">جارٍ تحميل البلاغات…</div>'; tkLoad(); return; }
   var L=tkFiltered(), c={total:L.length}; TK_STATUS.forEach(function(s){c[s]=0;}); var hs=0,nc=0;
-  L.forEach(function(t){ c[t.Status]=(c[t.Status]||0)+1; if(t.Status==="مغلق"){ hs+=tkHours(t); nc++; } });
-  var urgent=L.filter(function(t){return t.Status!=="مغلق" && t.Priority==="عاجل";}).length;
+  L.forEach(function(t){ var st=tkClosed(t)?TK_DONE:t.Status; c[st]=(c[st]||0)+1; if(tkClosed(t)){ hs+=tkHours(t); nc++; } });
+  var urgent=L.filter(function(t){return !tkClosed(t) && t.Priority==="عاجل";}).length;
   var tiles='<div class="rp-tiles">'
     +'<div class="rp-tile"><div class="l">إجمالي البلاغات</div><div class="v">'+c.total+'</div></div>'
     +'<div class="rp-tile tk-new"><div class="l">جديد</div><div class="v">'+c["جديد"]+'</div></div>'
     +'<div class="rp-tile tk-prog"><div class="l">قيد المعالجة</div><div class="v">'+c["قيد المعالجة"]+'</div></div>'
+    +'<div class="rp-tile tk-test"><div class="l">تحت الاختبار</div><div class="v">'+c["تحت الاختبار"]+'</div></div>'
     +'<div class="rp-tile tk-hold"><div class="l">معلّق</div><div class="v">'+c["معلّق"]+'</div></div>'
-    +'<div class="rp-tile ok"><div class="l">مغلق</div><div class="v">'+c["مغلق"]+'</div></div>'
+    +'<div class="rp-tile ok"><div class="l">تم الإصلاح</div><div class="v">'+c[TK_DONE]+'</div></div>'
     +'<div class="rp-tile no"><div class="l">عاجل مفتوح</div><div class="v">'+urgent+'</div></div>'
-    +'<div class="rp-tile"><div class="l">متوسط مدة الإغلاق</div><div class="v">'+(nc?tkDur(hs/nc):"—")+'</div></div></div>';
+    +'<div class="rp-tile"><div class="l">متوسط مدة الإصلاح</div><div class="v">'+(nc?tkDur(hs/nc):"—")+'</div></div></div>';
   var head='<div class="tk-head"><nav class="rp-tabs"><button type="button" class="rp-tab" data-tk="list" aria-pressed="'+(state.tkTab==="list")+'">قائمة البلاغات</button>'
     +'<button type="button" class="rp-tab" data-tk="reports" aria-pressed="'+(state.tkTab==="reports")+'">تقارير البلاغات</button></nav>'
     +'<span class="spacer"></span><button type="button" class="btn btn-primary" id="tkNew">＋ بلاغ جديد</button></div>'
@@ -655,9 +657,9 @@ function renderTickets(){
       +'<div class="tcard"><p class="rp-meta">'+esc(TKR_TITLES[state.tkReport])+' · '+r.rows.length+' صف</p>'+rpTable(r)+'</div>';
   } else {
     var opts=[{k:"open",t:"المفتوحة"},{k:"",t:"الكل"}].concat(TK_STATUS.map(function(s){return {k:s,t:s};}));
-    var S2=L.filter(function(t){ return state.tkStatus==="open"? t.Status!=="مغلق" : (!state.tkStatus || t.Status===state.tkStatus); })
-      .sort(function(a,b){ var pa=TK_PRIO.indexOf(a.Priority),pb=TK_PRIO.indexOf(b.Priority); return (a.Status==="مغلق")-(b.Status==="مغلق") || pa-pb || (b.CreatedAt>a.CreatedAt?1:-1); });
-    body='<nav class="floortabs">'+opts.map(function(o){ var n=o.k==="open"?L.length-c["مغلق"]:(o.k?c[o.k]:L.length);
+    var S2=L.filter(function(t){ return state.tkStatus==="open"? !tkClosed(t) : (!state.tkStatus || (state.tkStatus===TK_DONE?tkClosed(t):t.Status===state.tkStatus)); })
+      .sort(function(a,b){ var pa=TK_PRIO.indexOf(a.Priority),pb=TK_PRIO.indexOf(b.Priority); return tkClosed(a)-tkClosed(b) || pa-pb || (b.CreatedAt>a.CreatedAt?1:-1); });
+    body='<nav class="floortabs">'+opts.map(function(o){ var n=o.k==="open"?L.length-c[TK_DONE]:(o.k?c[o.k]:L.length);
         return '<button type="button" class="ftab tks" data-s="'+esc(o.k)+'" aria-pressed="'+(o.k===state.tkStatus)+'">'+esc(o.t)+'<span class="n">'+(n||0)+'</span></button>'; }).join("")+'</nav>'
       +(S2.length?'<div class="tcard"><div class="twrap"><table class="rtable tktable"><thead><tr><th>الرقم</th><th>التاريخ</th><th>القاعة</th><th>الجهاز</th><th>العنوان</th><th>الأولوية</th><th>الحالة</th><th>المسند إليه</th><th>المدة</th></tr></thead><tbody>'
         +S2.map(function(t){ return '<tr class="tkrow" data-id="'+esc(t.TicketID)+'" tabindex="0"><td class="ltr"><b>'+esc(t.TicketID)+'</b></td><td class="ltr muted">'+esc(t.CreatedAt.slice(0,16))+'</td>'
@@ -733,18 +735,18 @@ function openTicket(id){
       ["المسند إليه",'<span dir="ltr">'+esc(t.AssignedTo||"—")+'</span>'],["المدة",tkDur(tkHours(t))]]
       .map(function(x){return '<div><span class="l">'+x[0]+'</span><span>'+x[1]+'</span></div>';}).join("")+'</div>'
     +(t.Description?'<div class="section-title">التفاصيل</div><p class="tkdesc">'+esc(t.Description)+'</p>':'')
-    +(t.Status==="مغلق"?'<div class="tkres"><b>الحل:</b> '+esc(t.Resolution)+'<div class="muted">أُغلق '+esc(t.ClosedAt)+' · <span dir="ltr">'+esc(t.ClosedBy)+'</span></div></div>':'');
+    +(tkClosed(t)?'<div class="tkres"><b>الحل:</b> '+esc(t.Resolution)+'<div class="muted">تم الإصلاح '+esc(t.ClosedAt)+' · <span dir="ltr">'+esc(t.ClosedBy)+'</span></div></div>':'');
   var act='';
   if(state.tkManage){
-    if(t.Status!=="مغلق"){
+    if(!tkClosed(t)){
       act='<div class="section-title">إجراءات</div><div class="tkact">'
-        +'<div class="field"><label>تغيير الحالة</label><select id="tkSt">'+TK_STATUS.filter(function(s){return s!=="مغلق";}).map(function(s){return '<option'+(s===t.Status?' selected':'')+'>'+s+'</option>';}).join("")+'</select></div>'
+        +'<div class="field"><label>تغيير الحالة</label><select id="tkSt">'+TK_STATUS.map(function(s){return '<option'+(s===t.Status?' selected':'')+'>'+s+'</option>';}).join("")+'</select></div>'
         +'<div class="field"><label>إسناد إلى (بريد @sr.edu.sa)</label><input id="tkAs" dir="ltr" value="'+esc(t.AssignedTo)+'" placeholder="name@sr.edu.sa"></div></div>'
         +'<div class="form-actions"><button type="button" class="btn btn-primary" data-a="update">💾 تحديث وحفظ</button></div>'
         +'<div class="section-title">ملاحظة / وصف الحل</div><div class="field full"><textarea id="tkNote" placeholder="ما الذي تم؟ (يُكتب هنا وصف الحل قبل الإغلاق)"></textarea></div>'
-        +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إضافة ملاحظة</button><button type="button" class="btn tk-close" data-a="close">✓ إغلاق البلاغ</button></div>';
+        +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إضافة ملاحظة</button><button type="button" class="btn tk-close" data-a="close">✓ تم الإصلاح وإغلاق البلاغ</button></div>';
     } else act='<div class="form-actions"><textarea id="tkNote" class="tkre" placeholder="سبب إعادة الفتح"></textarea><button type="button" class="btn btn-ghost" data-a="reopen">إعادة فتح البلاغ</button></div>';
-  } else if(t.Status!=="مغلق"){
+  } else if(!tkClosed(t)){
     act='<div class="section-title">إضافة معلومة</div><div class="field full"><textarea id="tkNote" placeholder="معلومة إضافية لفريق الدعم"></textarea></div><div class="form-actions"><button type="button" class="btn btn-ghost" data-a="note">إرسال</button></div>';
   }
   var hist='<div class="section-title">سجل المتابعة ('+h.length+')</div><ol class="tkhist">'+h.slice().reverse().map(function(x){
@@ -757,15 +759,17 @@ function openTicket(id){
     var fail=function(){ b.disabled=false; toast("تعذّر الحفظ"); };
     if(a==="update"){
       var st=$("#tkSt").value, as=$("#tkAs").value.trim().toLowerCase(), calls=[];
-      if(st!==t.Status) calls.push(["status",st]);
+      if(st===TK_DONE){ if(!note){ toast("اكتب وصف الحل في خانة «ملاحظة / وصف الحل» ثم اضغط تحديث وحفظ"); $("#tkNote").focus(); return; }
+        calls.push(["close",note]); }
+      else if(st!==t.Status) calls.push(["status",st]);
       if(as!==(t.AssignedTo||"").toLowerCase()) calls.push(["assign",as]);
       if(!calls.length){ toast("لا توجد تغييرات للحفظ"); return; }
       b.disabled=true;
       // assignment first: it may move «جديد» to «قيد المعالجة»; an explicit status choice then wins
-      calls.sort(function(x){ return x[0]==="assign"?-1:1; });
+      calls.sort(function(x,y){ var o={assign:0,status:1,close:2}; return o[x[0]]-o[y[0]]; });
       var p=Promise.resolve(null);
       calls.forEach(function(c){ p=p.then(function(prev){ if(prev&&!prev.ok) return prev; return run("updateTicketSvc",t.TicketID,c[0],c[1],""); }); });
-      p.then(function(res){ done(res,"تم تحديث البلاغ وحفظه"); }).catch(fail);
+      p.then(function(res){ done(res,st===TK_DONE?"تم الإصلاح وإغلاق البلاغ":"تم تحديث البلاغ وحفظه"); }).catch(fail);
       return;
     }
     if(a==="note"||a==="close"){ val=note; note=""; if(!val){ toast(a==="close"?TK_ERR.resolution:"اكتب الملاحظة أولاً"); return; } }

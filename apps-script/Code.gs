@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '4.6';
+var APP_VERSION = '4.7';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -331,7 +331,9 @@ function seedRooms(){
 var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
                    'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
                    'ClosedAt','ClosedBy','Resolution','History'];
-var TICKET_STATUS = ['جديد','قيد المعالجة','معلّق','مغلق'];
+var TICKET_STATUS = ['جديد','قيد المعالجة','تحت الاختبار','معلّق','تم الإصلاح'];
+var TICKET_DONE = 'تم الإصلاح';
+function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
 var TICKET_PRIO   = ['عاجل','عالي','متوسط','منخفض'];
 function ticketsSheet_(){
   var sh = sheet_('Tickets', TICKET_COLS);
@@ -397,8 +399,8 @@ function updateTicketSvc(id, action, value, note){
   if(!manage && !(own && action === 'note')) return { ok:false, error:'forbidden' };
   value = String(value==null?'':value).trim(); note = String(note||'').trim();
   if(action === 'status'){
-    if(TICKET_STATUS.indexOf(value) < 0 || value === 'مغلق') return { ok:false, error:'status' };
-    if(t.Status === 'مغلق') return { ok:false, error:'closed' };
+    if(TICKET_STATUS.indexOf(value) < 0 || tkClosed_(value)) return { ok:false, error:'status' };
+    if(tkClosed_(t.Status)) return { ok:false, error:'closed' };
     hist_(t, email, 'الحالة: ' + t.Status + ' ← ' + value, note); t.Status = value;
   } else if(action === 'assign'){
     if(value && value.split('@')[1] !== ALLOWED_DOMAIN) return { ok:false, error:'domain' };
@@ -408,10 +410,10 @@ function updateTicketSvc(id, action, value, note){
     if(!value) return { ok:false, error:'required' }; hist_(t, email, 'ملاحظة', value);
   } else if(action === 'close'){
     if(!value) return { ok:false, error:'resolution' };
-    t.Status = 'مغلق'; t.ClosedAt = nowStr_(); t.ClosedBy = email; t.Resolution = value.slice(0,2000);
-    hist_(t, email, 'إغلاق', value);
+    t.Status = TICKET_DONE; t.ClosedAt = nowStr_(); t.ClosedBy = email; t.Resolution = value.slice(0,2000);
+    hist_(t, email, 'تم الإصلاح', value);
   } else if(action === 'reopen'){
-    if(t.Status !== 'مغلق') return { ok:false, error:'status' };
+    if(!tkClosed_(t.Status)) return { ok:false, error:'status' };
     t.Status = 'قيد المعالجة'; t.ClosedAt = ''; t.ClosedBy = ''; hist_(t, email, 'إعادة فتح', note || value);
   } else return { ok:false, error:'action' };
   t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
