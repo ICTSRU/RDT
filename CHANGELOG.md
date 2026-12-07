@@ -3,6 +3,9 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## v6.5 — 2026-12-07
+- تقرير الخدمة: صورة التوقيع أصغر، وختم «Digitally signed» بجانبها في نفس السطر بدل أسفلها.
+
 ## v6.4 — 2026-12-07
 - تقرير الخدمة: شعار ITOC — IT Operations Center في تذييل الصفحة (assets/logos/itoc-footer.png) بجانب نص المنصة.
 
