@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.1";
+var APPV = "5.2";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -741,6 +741,62 @@ function submitTicket(e){
     if(tkApply(res)){ closeModal("tkFormModal"); toast("تم إرسال البلاغ "+res.created); if(state.view!=="tickets"){ setView("tickets"); } } })
    .catch(function(){ btn.disabled=false; toast("تعذّر إرسال البلاغ"); });
 }
+
+// ---- v5.2 · Service Report (per ticket, editable, printable) ----
+function tkServiceReport(t){
+  var w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة لفتح التقرير"); return; }
+  var h=[]; try{ h=JSON.parse(t.History||"[]"); }catch(e){}
+  var room=state.rooms.filter(function(r){return r.RoomID===t.RoomID;})[0]||{};
+  function d(s){ return String(s||"").slice(0,10); } function tm(s){ return String(s||"").slice(11,16); }
+  var asg=h.filter(function(x){return /^إسناد/.test(x.act);}).slice(-1)[0];
+  var actions=h.filter(function(x){return x.act!=="إنشاء";}).map(function(x){ return "• "+String(x.at).slice(0,16)+" — "+x.act+(x.text?": "+x.text:""); });
+  if(t.Resolution) actions.push("• Resolution / الحل: "+t.Resolution);
+  var imp=t.Priority==="عاجل"||t.Priority==="عالي"?"critical":t.Priority==="منخفض"?"sched":"medium";
+  var con=tkClosed(t)?"resolved":"pending";
+  var hrs=tkClosed(t)?(tkHours(t)).toFixed(1):"";
+  function inp(v,cls){ return '<input class="ln '+(cls||"")+'" value="'+esc(v)+'">'; }
+  function cb(name,val,label,on){ return '<label class="cb"><input type="checkbox" name="'+name+'" value="'+val+'"'+(on?' checked':'')+'> '+label+'</label>'; }
+  var expl=[t.Title, t.DeviceName?("Device / الجهاز: "+t.DeviceName):"", t.Category?("Type / النوع: "+t.Category):"", t.Description].filter(Boolean).join("\n");
+  var logo=LOGO_BASE;
+  w.document.write('<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Service Report '+esc(t.TicketID)+'</title><style>'
+   +'@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Tahoma,sans-serif;font-size:13px;color:#111;margin:0;background:#eee}'
+   +'.page{width:190mm;min-height:277mm;margin:10px auto;background:#fff;padding:8mm}'
+   +'.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #5b2a86;padding-bottom:6px;margin-bottom:8px}.hd img{height:44px;margin-inline-end:10px}.hd h1{margin:0;font-size:22px;color:#5b2a86;text-align:right}.hd small{display:block;color:#555;font-size:12px}'
+   +'.box{border:1.5px solid #333}.bar{background:#d9d9d9;text-align:center;font-weight:700;padding:3px;border-top:1.5px solid #333;border-bottom:1.5px solid #333}.box>.bar:first-child{border-top:0}'
+   +'.row{display:flex;align-items:flex-end;gap:8px;padding:4px 8px}.row label.l{white-space:nowrap;min-width:110px;text-align:right}.row .sp{flex:1}'
+   +'input.ln{border:0;border-bottom:1px solid #333;font:inherit;padding:2px 4px;flex:1 1 0;min-width:0;width:0;background:transparent;unicode-bidi:plaintext}input.ln.sm{flex:0 0 120px;width:120px}.row label.l.s{min-width:0}'
+   +'textarea{width:100%;border:0;font:inherit;line-height:24px;padding:0 8px;resize:vertical;background:repeating-linear-gradient(#fff 0 23px,#bbb 23px 24px);display:block}'
+   +'.cbs{display:flex;gap:6px;padding:3px 8px;align-items:center}.cbs b{min-width:90px;font-weight:400}.cb{flex:1;font-size:12px;white-space:nowrap}'
+   +'.toolbar{position:sticky;top:0;background:#3b0f6b;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-family:Tahoma,sans-serif;z-index:5}'
+   +'.toolbar button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer}.toolbar .p{background:#16a34a;color:#fff}.toolbar span{font-size:13px;opacity:.9}'
+   +'.ft{margin-top:6px;font-size:10px;color:#777;text-align:center}'
+   +'@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;width:auto;min-height:0;padding:0}input.ln,textarea{color:#000}textarea{resize:none}}'
+   +'</style></head><body>'
+   +'<div class="toolbar" dir="rtl"><span>كل الحقول قابلة للتعديل — عدّل ما تحتاج ثم اطبع أو احفظ PDF</span><button class="p" onclick="window.print()">🖨 طباعة / حفظ PDF</button></div>'
+   +'<div class="page"><div class="hd"><div><img src="'+logo+'logo-sru.png" onerror="this.remove()"><img src="'+logo+'logo-ictd.png" onerror="this.remove()"><img src="'+logo+'logo-itoc.png" onerror="this.remove()"></div>'
+   +'<div><h1 contenteditable="true">Service Report</h1><small contenteditable="true">تقرير خدمة — '+esc(t.TicketID)+'</small></div></div>'
+   +'<div class="box">'
+   +'<div class="bar">Client Information</div>'
+   +'<div class="row"><label class="l">Requested By:</label>'+inp(t.Reporter)+'</div>'
+   +'<div class="row"><label class="l">Company:</label>'+inp("Sulaiman Al Rajhi University")+'<label class="l s">Case ID#:</label>'+inp(t.TicketID,"sm")+'<label class="l s">Date:</label>'+inp(d(t.CreatedAt),"sm")+'</div>'
+   +'<div class="row"><label class="l">Location:</label>'+inp([t.RoomName,t.Building,room.Floor].filter(Boolean).join(" — "))+'<label class="l s">Time:</label>'+inp(tm(t.CreatedAt),"sm")+'</div>'
+   +'<div class="row"><label class="l">Type of Request:</label>'+cb("type","mmc","MMC",false)+inp(t.Category)+'</div>'
+   +'<div class="bar">Problem Description</div>'
+   +'<div class="row"><label class="l">Explanation:</label><span class="sp"></span></div><textarea rows="4" dir="auto">'+esc(expl)+'</textarea>'
+   +'<div class="cbs"><b>Importance:</b>'+cb("imp","c","Critical",imp==="critical")+cb("imp","m","Medium",imp==="medium")+cb("imp","s","To be Scheduled",imp==="sched")+'<span class="cb"></span></div>'
+   +'<div class="cbs"><b>Conclusion:</b>'+cb("con","r","Resolved",con==="resolved")+cb("con","p","Pending",con==="pending")+cb("con","u","Unresolved",false)+cb("con","o","Operational",false)+'</div>'
+   +'<div class="bar">* For AV Engineer Use Only *</div>'
+   +'<div class="row"><label class="l">Assigned To:</label>'+inp(t.AssignedTo)+'<label class="l s">Date:</label>'+inp(asg?d(asg.at):"","sm")+'<label class="l s">Time:</label>'+inp(asg?tm(asg.at):"","sm")+'</div>'
+   +'<div class="row"><span class="sp"></span><label class="l">Total Hours Worked:</label>'+inp(hrs,"sm")+'</div>'
+   +'<div class="row"><label class="l">Initial Action:</label><span class="sp"></span></div><textarea rows="14" dir="auto">'+esc(actions.join("\n"))+'</textarea>'
+   +'<div class="bar">* Client Approval - Closed Ticket *</div>'
+   +'<div class="row"><span class="sp"></span><label class="l">Close Date:</label>'+inp(d(t.ClosedAt),"sm")+'</div>'
+   +'<div class="row"><span class="sp"></span><label class="l">Close Time:</label>'+inp(tm(t.ClosedAt),"sm")+'</div>'
+   +'<div class="row" style="margin-top:14px"><label class="l">Authorized Personnel Name:</label>'+inp("")+'<label class="l s">Technical Support:</label>'+inp(t.ClosedBy||t.AssignedTo)+'</div>'
+   +'<div class="row" style="margin-top:14px;padding-bottom:18px"><label class="l">Signature:</label>'+inp("")+'<label class="l s">Signature:</label>'+inp("")+'</div>'
+   +'</div><div class="ft">Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University · generated '+rpStamp()+'</div></div></body></html>');
+  w.document.close();
+}
 function openTicket(id){
   var t=(state.tickets||[]).filter(function(x){return x.TicketID===id;})[0]; if(!t) return;
   var h=[]; try{ h=JSON.parse(t.History||"[]"); }catch(e){}
@@ -766,8 +822,10 @@ function openTicket(id){
   }
   var hist='<div class="section-title">سجل المتابعة ('+h.length+')</div><ol class="tkhist">'+h.slice().reverse().map(function(x){
     return '<li><div><b>'+esc(x.act)+'</b> <span class="muted" dir="ltr">'+esc(x.at)+' · '+esc(x.by)+'</span></div>'+(x.text&&x.act!=="إنشاء"?'<div>'+esc(x.text)+'</div>':'')+'</li>'; }).join("")+'</ol>';
+  info='<div class="form-actions" style="justify-content:flex-start;margin:0 0 10px"><button type="button" class="btn btn-primary" id="tkSR">📄 تقرير الخدمة (Service Report)</button></div>'+info;
   $("#tkTitleH").textContent=t.TicketID+" — "+t.Title;
   $("#tkBody").innerHTML=info+act+hist;
+  $("#tkSR").onclick=function(){ tkServiceReport(t); };
   $$("#tkBody [data-a]").forEach(function(b){ b.onclick=function(){
     var a=b.dataset.a, note=($("#tkNote")&&$("#tkNote").value||"").trim(), val="";
     var done=function(res,msg){ if(tkApply(res)){ toast(msg); openTicket(t.TicketID); } else b.disabled=false; };
