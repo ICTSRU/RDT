@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '6.1';
+var APP_VERSION = '6.2';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -336,6 +336,21 @@ var TICKET_DONE = 'تم الإصلاح';
 function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
 var TICKET_PRIO   = ['عاجل','عالي','متوسط','منخفض'];
 var TICKET_DEFAULT_ASSIGNEE = 'av@sr.edu.sa';   // v6.1: every ticket is assigned here automatically
+/** One-time (v6.2): before v6.2 every save shifted CreatedAt / ClosedAt / UpdatedAt by the Sheet-vs-script time-zone gap.
+ *  The follow-up log (History, stored as text) kept the true times, so take them from there. */
+function tkDateRepair_(){
+  if(metaGet_('tk_date_repair_v1')) return;
+  var n=0;
+  readTickets_().forEach(function(t){
+    var h=[]; try { h=JSON.parse(t.History||'[]'); } catch(e){} if(!h.length) return;
+    var created=(h.filter(function(x){ return x.act==='إنشاء'; })[0]||h[0]).at, last=h[h.length-1].at, closed='';
+    if(tkClosed_(t.Status)){ var c=h.filter(function(x){ return x.act==='تم الإصلاح'||x.act==='إغلاق'; }).pop(); closed=c?c.at:''; }
+    var before=t.CreatedAt+'|'+t.ClosedAt+'|'+t.UpdatedAt;
+    t.CreatedAt=created||t.CreatedAt; if(tkClosed_(t.Status)) t.ClosedAt=closed||t.ClosedAt; t.UpdatedAt=last||t.UpdatedAt;
+    if(before!==t.CreatedAt+'|'+t.ClosedAt+'|'+t.UpdatedAt){ writeTicket_(t); n++; } else writeTicket_(t);   // rewrite all as text
+  });
+  metaSet_('tk_date_repair_v1','repaired '+n+' tickets');
+}
 /** One-time (v6.1): assign every existing unassigned ticket to TICKET_DEFAULT_ASSIGNEE. */
 function tkDefaultAssignMigrate_(){
   if(metaGet_('tk_default_assignee_v1')) return;
@@ -351,7 +366,8 @@ function ticketsSheet_(){
 }
 function readTickets_(){
   var sh = ticketsSheet_(), v = sh.getDataRange().getValues(); if(v.length < 2) return [];
-  var head = v[0], out = [], tz = Session.getScriptTimeZone() || 'Asia/Riyadh';
+  // v6.2: a Date cell is read back in the SPREADSHEET's time zone (the one it was parsed in), so it no longer drifts
+  var head = v[0], out = [], tz = ss_().getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'Asia/Riyadh';
   for(var r=1;r<v.length;r++){ if(!v[r][head.indexOf('TicketID')]) continue;
     var o = { _row:r+1 }; TICKET_COLS.forEach(function(c){ var i=head.indexOf(c), x=i>=0?v[r][i]:'';
       // v6.0: the Sheet turns "2026-12-07 10:00:00" into a Date — keep it as the same text
@@ -362,7 +378,9 @@ function readTickets_(){
 function writeTicket_(t){
   var sh = ticketsSheet_(), head = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
   var row = head.map(function(c){ return t[c] !== undefined ? t[c] : ''; });
-  if(t._row) sh.getRange(t._row,1,1,head.length).setValues([row]); else sh.appendRow(row);
+  // v6.2: write as plain text so the Sheet never converts "2026-12-07 10:00:00" into a Date again
+  var at = t._row || (sh.getLastRow() + 1);
+  sh.getRange(at,1,1,head.length).setNumberFormat('@').setValues([row.map(function(x){ return x==null ? '' : String(x); })]);
 }
 function pubTicket_(t){ var o = {}; TICKET_COLS.forEach(function(c){ o[c]=t[c]; }); return o; }
 function hist_(t, email, act, text){
@@ -372,6 +390,7 @@ function hist_(t, email, act, text){
 }
 function listTicketsSvc(){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  try { tkDateRepair_(); } catch(e) {}
   try { tkDefaultAssignMigrate_(); } catch(e) {}
   var all = can_(email,'edit'), seeAll = all || sgIsFixedSigner_(email);   // fixed report signers see every ticket (read-only)
   var list = readTickets_().filter(function(t){ return seeAll || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
