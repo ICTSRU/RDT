@@ -3,6 +3,11 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## v6.6 — 2026-12-07
+- English version: «English / العربية» button in the header. The whole interface switches to English and left-to-right — pages, filters, tables, tickets center, forms, messages, confirmations and printed reports. User-entered data (room names, ticket text) stays as typed. Dictionary of ~480 phrases (I18N_EN in Script.html).
+- Dark mode: 🌙 / ☀ button in the header; dark surfaces for every page, table, card, form and dialog; logos and the signature pad stay on white. Language and theme are remembered per browser.
+- النسخة الإنجليزية والوضع الداكن، مع حفظ الاختيار لكل متصفح.
+
 ## v6.5 — 2026-12-07
 - تقرير الخدمة: صورة التوقيع أصغر، وختم «Digitally signed» بجانبها في نفس السطر بدل أسفلها.
 
