@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.7";
+var APPV = "5.8";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -604,7 +604,7 @@ function tkHours(t){ var a=tkDate(t.CreatedAt), b=tkClosed(t)?tkDate(t.ClosedAt)
 function tkDur(h){ return h<1?Math.round(h*60)+" د":h<48?h.toFixed(1)+" س":(h/24).toFixed(1)+" يوم"; }
 function tkLoad(){ return run("listTicketsSvc").then(tkApply).catch(function(){ toast("تعذّر تحميل البلاغات"); }); }
 function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return false; }
-  state.tickets=res.tickets||[]; state.tkManage=!!res.manage; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
+  state.tickets=res.tickets||[]; state.tkManage=!!res.manage; state.sgSigners=res.signers||{}; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
 function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return !tkClosed(t);}).length, b=$("#tkBadge");
   if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
 function tkFiltered(){
@@ -976,7 +976,7 @@ function tkSigSection(t){
   var s=tkSigs(t), closed=tkClosed(t), me=String(state.email||"").toLowerCase();
   var html='<div class="section-title">✍ التوقيعات الإلكترونية على تقرير الخدمة</div><div class="sgslots">';
   SG_ROLES_ORDER.forEach(function(role){
-    var a=s[role], can=state.tkManage;
+    var a=s[role], who=(state.sgSigners||{})[role]; who=who==='reporter'?String(t.Reporter||'').toLowerCase():String(who||'').toLowerCase(); var can=!!who&&who===me;
     html+='<div class="sgslot'+(a?' on':'')+'"><div class="l">'+SG_ROLE_TXT[role]+'<span class="muted"> · '+SG_ROLE_AR[role]+'</span></div>';
     if(a){
       html+='<div class="sgname">'+esc(a.name)+'</div><div class="muted">'+esc(a.position||"")+'</div>'
@@ -984,10 +984,10 @@ function tkSigSection(t){
         +(a.valid===false?'<div class="sgbad">⚠ تغيّرت بيانات البلاغ بعد التوقيع</div>':'<div class="sgok">✓ توقيع سليم · <span class="ltr">'+esc(String(a.docHash).slice(0,12))+'</span></div>')
         +((a.by===me||(state.perms&&state.perms.users))?'<button type="button" class="btn btn-ghost sgun" data-r="'+role+'">إلغاء التوقيع</button>':'');
     } else if(!closed){
-      html+='<div class="muted">يُفعَّل التوقيع بعد «تم الإصلاح»</div>';
+      html+='<div class="muted">يُفعَّل التوقيع بعد «تم الإصلاح»</div><div class="muted ltr">'+esc(who)+'</div>';
     } else if(can){
       html+='<button type="button" class="btn btn-primary sgsign" data-r="'+role+'">✍ توقيع</button>';
-    } else html+='<div class="muted">بانتظار التوقيع</div>';
+    } else html+='<div class="muted">بانتظار توقيع</div><div class="ltr"><b>'+esc(who)+'</b></div>';
     html+='</div>';
   });
   return html+'</div>';

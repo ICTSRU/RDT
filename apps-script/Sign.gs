@@ -9,7 +9,7 @@
  *  signature: it checks SHA-256(PIN-derived tag + pepper) and locks a signature for
  *  SG_LOCK_MIN minutes after SG_MAX_FAILS wrong PINs.
  *
- *  v5.7: each ticket has FOUR signature slots on its Service Report (signed by editor / tech / admin):
+ *  v5.7: each ticket has FOUR signature slots on its Service Report; v5.8: each slot has a set signer (SG_FIXED):
  *    zone    — Zone Connect Technical Support
  *    srutech — SRU Technical Support
  *    dssc    — SRU DSSC Manager
@@ -26,6 +26,10 @@ var SG_SIGNER_COLS = ['id','name','position','fileId','encSalt','encIv','iter','
 var SG_LOG_COLS = ['timestamp','email','action','ticket','role','signerId','signerName','docHash','result'];
 var SG_ROLES = { zone:'Zone Connect Technical Support', srutech:'SRU Technical Support', dssc:'SRU DSSC Manager', ops:'SRU Operation Manager' };
 var SG_LEGACY = { tech:'srutech', client:'ops' };   // v5.6 slot names
+/* v5.8 — who signs each slot. 'reporter' = the account that opened the ticket. Change the e-mails here. */
+var SG_FIXED = { zone:'av@sr.edu.sa', srutech:'reporter', dssc:'m.saleh@sr.edu.sa', ops:'m.elmahdy@sr.edu.sa' };
+function sgSignerOf_(role,t){ var v=SG_FIXED[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
+function sgIsFixedSigner_(email){ email=sgNorm_(email); return Object.keys(SG_FIXED).some(function(k){ return SG_FIXED[k]!=='reporter' && sgNorm_(SG_FIXED[k])===email; }); }
 
 /* ---------------- helpers ---------------- */
 function sgProp_(k){ return PropertiesService.getScriptProperties().getProperty(k); }
@@ -145,17 +149,17 @@ function sgDecorate_(t){
   t.Signatures=JSON.stringify(s); return t;
 }
 function sgVaultName_(id,role){ return String(id).replace(/[^A-Za-z0-9-]/g,'')+'_'+role+'.json'; }
-function sgCanSee_(email,t){ return can_(email,'edit') || sgNorm_(t.Reporter)===sgNorm_(email); }
+function sgCanSee_(email,t){ return can_(email,'edit') || sgIsFixedSigner_(email) || sgNorm_(t.Reporter)===sgNorm_(email); }
 
 function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(){
   var email=sgUser_();
   if(!SG_ROLES[role]) throw new Error('خانة توقيع غير معروفة');
-  if(!can_(email,'edit')) throw new Error('يوقّع تقارير الخدمة المحرّر أو الفني أو المدير');
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
     if(!t) throw new Error('البلاغ غير موجود');
-    if(!sgCanSee_(email,t)) throw new Error('ليست لديك صلاحية على هذا البلاغ');
+    var who=sgSignerOf_(role,t);
+    if(sgNorm_(email)!==who) throw new Error('خانة «'+SG_ROLES[role]+'» مخصّصة لتوقيع '+who);
     if(!tkClosed_(t.Status)) throw new Error('يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
     var s=sgSigs_(t); if(s[role]) throw new Error('هذه الخانة موقّعة مسبقًا');
     var r=sgMine_(email,signerId), pic=sgImg_(img), v=sgVerify_(r,tag), h=sgTicketHash_(t);

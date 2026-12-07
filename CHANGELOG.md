@@ -3,6 +3,15 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## v5.8 — 2026-12-07
+- موقّع محدد لكل خانة (SG_FIXED في Sign.gs):
+  - Zone Connect Technical Support ← av@sr.edu.sa
+  - SRU Technical Support ← حساب من فتح البلاغ
+  - SRU DSSC Manager ← m.saleh@sr.edu.sa
+  - SRU Operation Manager ← m.elmahdy@sr.edu.sa
+- الخادم يرفض توقيع أي حساب في خانة غير مخصّصة له؛ وكل خانة تعرض بريد من ينتظر توقيعه.
+- الموقّعون الثابتون يرون كل البلاغات (للاطلاع والتوقيع فقط) حتى لو كان دورهم «مطّلع».
+
 ## v5.7 — 2026-12-07
 - أربع خانات توقيع لكل تقرير خدمة: Zone Connect Technical Support · SRU Technical Support · SRU DSSC Manager · SRU Operation Manager (يوقّعها المحرّر/الفني/المدير).
 - تقرير الخدمة: قسم Client Approval بأربع خانات (الاسم + التوقيع) في شبكة 2×2؛ عمود التوقيعات يعرض n/4.
