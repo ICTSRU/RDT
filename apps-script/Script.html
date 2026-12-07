@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.5";
+var APPV = "5.6";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -673,9 +673,9 @@ function renderTickets(){
       +'<label>الحالة <select id="srStat"><option value="all"'+(state.srStat==="all"?" selected":"")+'>الكل</option><option value="done"'+(state.srStat==="done"?" selected":"")+'>تم الإصلاح فقط</option><option value="open"'+(state.srStat==="open"?" selected":"")+'>المفتوحة فقط</option></select></label>'
       +'<span class="srq">'+[["هذا الشهر","month"],["آخر 7 أيام","7"],["آخر 30 يوماً","30"],["هذه السنة","year"]].map(function(x){return '<button type="button" class="srpre" data-p="'+x[1]+'">'+x[0]+'</button>';}).join("")+'</span>'
       +'<span class="spacer"></span><button type="button" class="btn tk-close" id="srAll"'+(SR.length?'':' disabled')+'>🖨 طباعة / حفظ الكل PDF ('+SR.length+')</button></div>'
-      +(SR.length?'<div class="tcard"><div class="twrap"><table class="rtable"><thead><tr><th>الرقم</th><th>تاريخ البلاغ</th><th>القاعة</th><th>العنوان</th><th>الحالة</th><th>الفني</th><th>تاريخ الإصلاح</th><th></th></tr></thead><tbody>'
+      +(SR.length?'<div class="tcard"><div class="twrap"><table class="rtable"><thead><tr><th>الرقم</th><th>تاريخ البلاغ</th><th>القاعة</th><th>العنوان</th><th>الحالة</th><th>الفني</th><th>تاريخ الإصلاح</th><th>التوقيعات</th><th></th></tr></thead><tbody>'
         +SR.map(function(t){ return '<tr><td class="ltr"><b>'+esc(t.TicketID)+'</b></td><td class="ltr">'+esc(String(t.CreatedAt).slice(0,10))+'</td><td>'+esc(t.RoomName)+'</td><td>'+esc(t.Title)+'</td><td>'+tkPill(tkClosed(t)?TK_DONE:t.Status)+'</td><td class="ltr">'+esc(t.AssignedTo||"—")+'</td><td class="ltr">'+esc(String(t.ClosedAt||"—").slice(0,10))+'</td>'
-          +'<td><button type="button" class="btn btn-ghost srone" data-id="'+esc(t.TicketID)+'">📄 عرض</button></td></tr>'; }).join("")+'</tbody></table></div></div>'
+          +'<td>'+(function(s){ var n=Object.keys(s).length; return n?'<span class="tkpill s-closed">✍ '+n+'/2</span>':'<span class="muted">—</span>'; })(tkSigs(t))+'</td><td><button type="button" class="btn btn-ghost srone" data-id="'+esc(t.TicketID)+'">📄 عرض</button></td></tr>'; }).join("")+'</tbody></table></div></div>'
         :'<div class="empty">لا توجد بلاغات في هذه الفترة.</div>');
   } else if(state.tkTab==="reports"){
     var r=tkReportBuild(state.tkReport);
@@ -717,7 +717,7 @@ function renderTickets(){
       state.srFrom=s(f); state.srTo=s(n); renderTickets(); }; });
     $$("#viewHost .srone").forEach(function(b){ b.onclick=function(){ var t=(state.tickets||[]).filter(function(x){return x.TicketID===b.dataset.id;})[0]; if(t) tkServiceReport(t); }; });
     $("#srAll").onclick=function(){ var SR=srList(tkFiltered()); if(!SR.length) return;
-      srDoc("Service Reports "+state.srFrom+" — "+state.srTo, SR.map(srPage), "تقارير الخدمة من "+state.srFrom+" إلى "+state.srTo+" · "+SR.length+" تقرير — كل الحقول قابلة للتعديل قبل الطباعة"); };
+      var w0=window.open("","_blank"); if(!w0){ toast("اسمح بالنوافذ المنبثقة"); return; } srWithImages(SR,function(im){ srDoc("Service Reports "+state.srFrom+" — "+state.srTo, SR.map(function(t){ return srPage(t,im[t.TicketID]); }), "تقارير الخدمة من "+state.srFrom+" إلى "+state.srTo+" · "+SR.length+" تقرير — كل الحقول قابلة للتعديل قبل الطباعة",w0); }); };
   }
   if($("#tkCsv")){ $("#tkCsv").onclick=function(){ tableCsv(tkReportBuild(state.tkReport),"tickets-"+state.tkReport); };
                    $("#tkPrint").onclick=function(){ tablePrint(TKR_TITLES[state.tkReport],tkReportBuild(state.tkReport),""); }; }
@@ -774,7 +774,10 @@ function submitTicket(e){
 }
 
 // ---- v5.2 · Service Report (per ticket, editable, printable) ----
-function srPage(t){
+function srPage(t,imgs){
+  imgs=imgs||{}; var sg=tkSigs(t);
+  function sbox(role){ var a=sg[role]; if(!a) return '<input class="ln" value="">';
+    return '<div class="sgbox">'+(imgs[role]?'<img src="'+imgs[role]+'" alt="signature">':'')+'<div class="stamp">&#10004; Digitally signed &middot; '+esc(a.name)+(a.position?' &mdash; '+esc(a.position):'')+'<br>'+esc(a.at)+' &middot; '+esc(a.by)+'<br>Verification: '+esc(String(a.docHash).slice(0,16))+(a.valid===false?' &middot; CHANGED AFTER SIGNING':'')+'</div></div>'; }
   var h=[]; try{ h=JSON.parse(t.History||"[]"); }catch(e){}
   var room=state.rooms.filter(function(r){return r.RoomID===t.RoomID;})[0]||{};
   function d(s){ return String(s||"").slice(0,10); } function tm(s){ return String(s||"").slice(11,16); }
@@ -807,8 +810,8 @@ function srPage(t){
    +'<div class="bar">* Client Approval - Closed Ticket *</div>'
    +'<div class="row"><span class="sp"></span><label class="l">Close Date:</label>'+inp(d(t.ClosedAt),"sm")+'</div>'
    +'<div class="row"><span class="sp"></span><label class="l">Close Time:</label>'+inp(tm(t.ClosedAt),"sm")+'</div>'
-   +'<div class="row" style="margin-top:14px"><label class="l">Authorized Personnel Name:</label>'+inp("")+'<label class="l s">Technical Support:</label>'+inp(t.ClosedBy||t.AssignedTo)+'</div>'
-   +'<div class="row" style="margin-top:14px;padding-bottom:18px"><label class="l">Signature:</label>'+inp("")+'<label class="l s">Signature:</label>'+inp("")+'</div>'
+   +'<div class="row" style="margin-top:14px"><label class="l">Authorized Personnel Name:</label>'+inp(sg.client?sg.client.name:"")+'<label class="l s">Technical Support:</label>'+inp(sg.tech?sg.tech.name:(t.ClosedBy||t.AssignedTo))+'</div>'
+   +'<div class="row" style="margin-top:14px;padding-bottom:18px"><label class="l">Signature:</label>'+sbox("client")+'<label class="l s">Signature:</label>'+sbox("tech")+'</div>'
    +'</div><div class="ft">Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University · generated '+rpStamp()+'</div></div>';
 }
 function srDefaults(){ var n=new Date(); function f(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
@@ -829,8 +832,8 @@ function srList(L){
     if(state.srStat==="open" && tkClosed(t)) return false;
     return true; }).sort(function(a,b){ return a.CreatedAt<b.CreatedAt?-1:1; });
 }
-function srDoc(title,pages,note){
-  var w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة لفتح التقرير"); return; }
+function srDoc(title,pages,note,w0){
+  var w=w0||window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة لفتح التقرير"); return; }
   w.document.write('<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'
    +'@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Tahoma,sans-serif;font-size:13px;color:#111;margin:0;background:#eee}'
    +'.page{width:190mm;min-height:277mm;margin:10px auto;background:#fff;padding:8mm}'
@@ -843,6 +846,7 @@ function srDoc(title,pages,note){
    +'.cbs{display:flex;gap:6px;padding:3px 8px;align-items:center}.cbs b{min-width:90px;font-weight:400}.cb{flex:1;font-size:12px;white-space:nowrap}'
    +'.toolbar{position:sticky;top:0;background:#3b0f6b;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-family:Tahoma,sans-serif;z-index:5}'
    +'.toolbar button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer}.toolbar .p{background:#16a34a;color:#fff}.toolbar span{font-size:13px;opacity:.9}'
+   +'.sgbox{flex:1 1 0;min-width:0;border-bottom:1px solid #333;text-align:center}.sgbox img{max-height:60px;max-width:100%;display:block;margin:0 auto}.sgbox .stamp{font-size:9px;color:#0b5c2a;line-height:1.3;text-align:left;border:1px dashed #16a34a;border-radius:4px;padding:2px 4px;margin:2px 0}'
    +'.ft{margin-top:6px;font-size:10px;color:#777;text-align:center}'
    +'.page{page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}'
    +'@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;width:auto;min-height:0;padding:0}input.ln,textarea{color:#000}textarea{resize:none}}'
@@ -851,7 +855,148 @@ function srDoc(title,pages,note){
    +pages.join("")+'</body></html>');
   w.document.close();
 }
-function tkServiceReport(t){ srDoc("Service Report "+t.TicketID,[srPage(t)]); }
+function srWithImages(list,cb){
+  var ids=list.filter(function(t){ return Object.keys(tkSigs(t)).length; }).map(function(t){return t.TicketID;});
+  if(!ids.length) return cb({});
+  run("ticketSigImagesSvc",ids).then(function(r){ cb((r&&r.ok&&r.images)||{}); }).catch(function(){ cb({}); });
+}
+function tkServiceReport(t){ var w=window.open("","_blank"); if(!w){ toast("اسمح بالنوافذ المنبثقة لفتح التقرير"); return; } srWithImages([t],function(im){ srDoc("Service Report "+t.TicketID,[srPage(t,im[t.TicketID])],null,w); }); }
+
+// ============ v5.6 · التوقيع الإلكتروني (نفس آلية منصة SOP) ============
+// AES-256-GCM in the browser; the PIN and the clear stored signature never leave the device.
+// The picture placed on a report you sign is kept in a private Drive vault.
+var SG_ITER=310000, SG_TE=new TextEncoder(), SG_TD=new TextDecoder();
+var SG={mine:[],all:[],admin:false,loaded:false};
+var SG_ROLE_TXT={tech:"الدعم الفني — Technical Support",client:"المخوّل بالاعتماد — Authorized Personnel"};
+function sgToB64(buf){ var u=new Uint8Array(buf), s=""; for(var i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+function sgFromB64(s){ var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+function sgRand(n){ return crypto.getRandomValues(new Uint8Array(n)); }
+function sgPinBase(pin){ return crypto.subtle.importKey("raw",SG_TE.encode(pin),"PBKDF2",false,["deriveKey","deriveBits"]); }
+function sgEncKey(pin,salt,iter){ return sgPinBase(pin).then(function(b){ return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }); }
+function sgAuthTag(pin,saltB64,iter){ return sgPinBase(pin).then(function(b){ return crypto.subtle.deriveBits({name:"PBKDF2",salt:sgFromB64(saltB64),iterations:iter,hash:"SHA-256"},b,256); }).then(sgToB64); }
+function sgSeal(dataUrl,pin){
+  var salt=sgRand(16), iv=sgRand(12), aSalt=sgToB64(sgRand(16));
+  return sgEncKey(pin,salt,SG_ITER).then(function(k){ return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,SG_TE.encode(dataUrl)); })
+    .then(function(ct){ return sgAuthTag(pin,aSalt,SG_ITER).then(function(tag){
+      return { enc:{salt:sgToB64(salt),iv:sgToB64(iv),ct:sgToB64(ct),iter:SG_ITER}, auth:{salt:aSalt,tag:tag} }; }); });
+}
+function sgOpen(enc,pin){ return sgEncKey(pin,sgFromB64(enc.salt),enc.iter).then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM",iv:sgFromB64(enc.iv)},k,sgFromB64(enc.ct)); }).then(function(pt){ return SG_TD.decode(pt); }); }
+function sgPinOk(p){ return p.length>=8 && /\d/.test(p) && /[A-Za-z؀-ۿ]/.test(p); }
+function sgLoad(){ return run("sgListSvc").then(function(r){ if(r&&r.ok){ SG.mine=r.mine||[]; SG.all=r.all||[]; SG.admin=!!r.admin; SG.loaded=true; } return r; }); }
+function sgErr(r){ toast((r&&r.error)||"تعذّر تنفيذ الطلب"); }
+
+function openSigManager(){
+  $("#sgTitle").textContent="توقيعي الإلكتروني";
+  $("#sgBody").innerHTML='<div class="empty">جارٍ التحميل…</div>'; openModal("sgModal");
+  sgLoad().then(function(r){ if(!r||!r.ok) return sgErr(r); renderSigManager(); }).catch(function(){ toast("تعذّر التحميل"); });
+}
+function renderSigManager(){
+  var list=SG.mine.length? '<table class="rtable"><thead><tr><th>الاسم</th><th>المسمّى</th><th>تاريخ التسجيل</th><th>الحالة</th><th></th></tr></thead><tbody>'
+    +SG.mine.map(function(s){ return '<tr><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.position||"—")+'</td><td class="ltr">'+esc(String(s.createdAt).slice(0,10))+'</td><td>'+(s.locked?'<span class="tkpill s-hold">مقفل مؤقتاً</span>':'<span class="tkpill s-closed">فعّال</span>')+'</td>'
+      +'<td><button type="button" class="btn btn-ghost sgpv" data-id="'+esc(s.id)+'">معاينة</button> <button type="button" class="btn btn-ghost sgpin" data-id="'+esc(s.id)+'">تغيير الرقم السري</button> <button type="button" class="btn btn-ghost sgdel" data-id="'+esc(s.id)+'">حذف</button></td></tr>'; }).join("")+'</tbody></table>'
+    : '<div class="empty">لا يوجد لديك توقيع مسجّل بعد. سجّل توقيعك مرة واحدة لتستخدمه في اعتماد تقارير الخدمة.</div>';
+  var admin=SG.admin&&SG.all.length? '<details class="sgadmin"><summary>سجل التوقيعات في المنصة ('+SG.all.length+') — للمدير</summary><table class="rtable"><thead><tr><th>الاسم</th><th>المسمّى</th><th>الحساب</th><th>التاريخ</th><th></th></tr></thead><tbody>'
+    +SG.all.map(function(s){ return '<tr><td>'+esc(s.name)+'</td><td>'+esc(s.position||"—")+'</td><td class="ltr">'+esc(s.ownerEmail)+'</td><td class="ltr">'+esc(String(s.createdAt).slice(0,10))+'</td><td><button type="button" class="btn btn-ghost sgdel" data-id="'+esc(s.id)+'">حذف</button></td></tr>'; }).join("")+'</tbody></table></details>' : '';
+  $("#sgBody").innerHTML='<p class="fhint">🔒 يُشفَّر توقيعك داخل متصفحك (AES-256-GCM) برقم سري لا يعرفه أحد غيرك ولا يُرسل للخادم. يُقفل التوقيع 15 دقيقة بعد 5 محاولات خاطئة.</p>'
+    +list+'<div class="form-actions" style="justify-content:flex-start"><button type="button" class="btn btn-primary" id="sgNew">＋ تسجيل توقيع جديد</button></div>'+admin;
+  $("#sgNew").onclick=renderSigNew;
+  $$("#sgBody .sgdel").forEach(function(b){ b.onclick=function(){ if(!confirm("حذف هذا التوقيع نهائياً؟ التقارير الموقّعة سابقاً تبقى موقّعة.")) return;
+    run("sgDeleteSvc",b.dataset.id).then(function(r){ if(!r||!r.ok) return sgErr(r); SG.mine=r.mine; SG.all=r.all; renderSigManager(); toast("تم حذف التوقيع"); }); }; });
+  $$("#sgBody .sgpv").forEach(function(b){ b.onclick=function(){ sgAskPin(b.dataset.id,"معاينة التوقيع",function(img){ $("#sgBody").insertAdjacentHTML("afterbegin",'<div class="sgprev"><img src="'+img+'" alt="التوقيع"><button type="button" class="btn btn-ghost" onclick="this.parentNode.remove()">إخفاء</button></div>'); }); }; });
+  $$("#sgBody .sgpin").forEach(function(b){ b.onclick=function(){ renderSigPinChange(b.dataset.id); }; });
+}
+function renderSigNew(){
+  $("#sgBody").innerHTML='<div class="form-grid">'
+    +'<div class="field"><label>الاسم كما يظهر في التوقيع *</label><input id="sgName" maxlength="120"></div>'
+    +'<div class="field"><label>المسمّى الوظيفي</label><input id="sgPos" maxlength="120"></div>'
+    +'<div class="field full"><label>التوقيع — ارسمه بالماوس أو بالإصبع، أو ارفع صورة</label>'
+    +'<canvas id="sgPad" width="640" height="200" class="sgpad"></canvas>'
+    +'<div class="form-actions" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn btn-ghost" id="sgClr">مسح</button><label class="btn btn-ghost">رفع صورة<input type="file" id="sgFile" accept="image/png,image/jpeg,image/webp" hidden></label></div></div>'
+    +'<div class="field"><label>الرقم السري (8 خانات على الأقل، أرقام وحروف) *</label><input id="sgPin1" type="password" autocomplete="new-password"></div>'
+    +'<div class="field"><label>تأكيد الرقم السري *</label><input id="sgPin2" type="password" autocomplete="new-password"></div></div>'
+    +'<p class="fhint">⚠ لا يمكن استرجاع الرقم السري إن نسيته — ستحتاج لتسجيل توقيع جديد.</p>'
+    +'<div class="form-actions"><button type="button" class="btn btn-ghost" id="sgBack">رجوع</button><button type="button" class="btn btn-primary" id="sgSave">🔒 تشفير وحفظ التوقيع</button></div>';
+  var c=$("#sgPad"), x=c.getContext("2d"), drawn=false, down=false;
+  function clr(){ x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); drawn=false; } clr();
+  x.lineWidth=3; x.lineCap="round"; x.strokeStyle="#0b1f5c";
+  function pt(e){ var r=c.getBoundingClientRect(), p=e.touches?e.touches[0]:e; return [(p.clientX-r.left)*c.width/(r.width||1),(p.clientY-r.top)*c.height/(r.height||1)]; }
+  function st(e){ down=true; var p=pt(e); x.beginPath(); x.moveTo(p[0],p[1]); e.preventDefault(); }
+  function mv(e){ if(!down) return; var p=pt(e); x.lineTo(p[0],p[1]); x.stroke(); drawn=true; e.preventDefault(); }
+  function up(){ down=false; }
+  c.addEventListener("mousedown",st); c.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
+  c.addEventListener("touchstart",st,{passive:false}); c.addEventListener("touchmove",mv,{passive:false}); c.addEventListener("touchend",up);
+  $("#sgClr").onclick=clr; $("#sgBack").onclick=renderSigManager;
+  $("#sgFile").onchange=function(){ var f=this.files[0]; if(!f) return; var rd=new FileReader(); rd.onload=function(){ var im=new Image(); im.onload=function(){ clr();
+    var s=Math.min(c.width/im.width,c.height/im.height); x.drawImage(im,(c.width-im.width*s)/2,(c.height-im.height*s)/2,im.width*s,im.height*s); drawn=true; }; im.src=rd.result; }; rd.readAsDataURL(f); };
+  $("#sgSave").onclick=function(){
+    var name=$("#sgName").value.trim(), p1=$("#sgPin1").value, p2=$("#sgPin2").value, btn=this;
+    if(!name) return toast("اكتب الاسم"); if(!drawn) return toast("ارسم التوقيع أو ارفع صورته");
+    if(!sgPinOk(p1)) return toast("الرقم السري 8 خانات على الأقل ويحتوي أرقاماً وحروفاً"); if(p1!==p2) return toast("الرقمان السريان غير متطابقين");
+    var img=c.toDataURL("image/png"); if(img.length>110000) img=c.toDataURL("image/jpeg",0.8);
+    btn.disabled=true; btn.textContent="جارٍ التشفير…";
+    sgSeal(img,p1).then(function(s){ return run("sgAddSvc",{name:name,position:$("#sgPos").value.trim(),enc:s.enc,auth:s.auth}); })
+      .then(function(r){ if(!r||!r.ok){ btn.disabled=false; btn.textContent="🔒 تشفير وحفظ التوقيع"; return sgErr(r); } SG.mine=r.mine; SG.all=r.all; renderSigManager(); toast("تم تسجيل توقيعك"); })
+      .catch(function(){ btn.disabled=false; btn.textContent="🔒 تشفير وحفظ التوقيع"; toast("تعذّر حفظ التوقيع"); });
+  };
+}
+function renderSigPinChange(id){
+  $("#sgBody").innerHTML='<div class="form-grid"><div class="field full"><label>الرقم السري الحالي</label><input id="sgOld" type="password"></div>'
+    +'<div class="field"><label>الرقم السري الجديد</label><input id="sgN1" type="password" autocomplete="new-password"></div><div class="field"><label>تأكيد الجديد</label><input id="sgN2" type="password" autocomplete="new-password"></div></div>'
+    +'<div class="form-actions"><button type="button" class="btn btn-ghost" id="sgBack">رجوع</button><button type="button" class="btn btn-primary" id="sgGo">تغيير</button></div>';
+  $("#sgBack").onclick=renderSigManager;
+  $("#sgGo").onclick=function(){ var s=SG.mine.filter(function(x){return x.id===id;})[0], o=$("#sgOld").value, n1=$("#sgN1").value, btn=this, tag;
+    if(!sgPinOk(n1)) return toast("الرقم السري 8 خانات على الأقل ويحتوي أرقاماً وحروفاً"); if(n1!==$("#sgN2").value) return toast("الرقمان غير متطابقين");
+    btn.disabled=true;
+    sgAuthTag(o,s.authSalt,s.iter).then(function(t){ tag=t; return run("sgUnlockSvc",id,t); })
+      .then(function(r){ if(!r||!r.ok) throw r; return sgOpen(r.enc,o); })
+      .then(function(img){ return sgSeal(img,n1); })
+      .then(function(sl){ return run("sgPinSvc",id,tag,sl.enc,sl.auth); })
+      .then(function(r){ if(!r||!r.ok) throw r; SG.mine=r.mine; renderSigManager(); toast("تم تغيير الرقم السري"); })
+      .catch(function(r){ btn.disabled=false; sgErr(r); });
+  };
+}
+/** Asks for the PIN of signature `id`, verifies it with the server and decrypts the picture locally. cb(img, tag) */
+function sgAskPin(id,title,cb){
+  var s=SG.mine.filter(function(x){return x.id===id;})[0]; if(!s) return toast("التوقيع غير موجود");
+  var pin=prompt(title+" — أدخل الرقم السري لتوقيع «"+s.name+"»:"); if(pin==null) return;
+  var tag; toast("جارٍ التحقق…");
+  sgAuthTag(pin,s.authSalt,s.iter).then(function(t){ tag=t; return run("sgUnlockSvc",id,t); })
+    .then(function(r){ if(!r||!r.ok) throw r; return sgOpen(r.enc,pin); })
+    .then(function(img){ cb(img,tag); })
+    .catch(function(r){ sgErr(r&&r.error?r:{error:"تعذّر فك التوقيع — تأكد من الرقم السري"}); });
+}
+function tkSigs(t){ try{ var s=JSON.parse(t.Signatures||"{}"); return (s&&typeof s==="object")?s:{}; }catch(e){ return {}; } }
+function tkSigSection(t){
+  var s=tkSigs(t), closed=tkClosed(t), me=String(state.email||"").toLowerCase();
+  var html='<div class="section-title">✍ التوقيعات الإلكترونية على تقرير الخدمة</div><div class="sgslots">';
+  ["tech","client"].forEach(function(role){
+    var a=s[role], can=role==="tech"?state.tkManage:true;
+    html+='<div class="sgslot'+(a?' on':'')+'"><div class="l">'+SG_ROLE_TXT[role]+'</div>';
+    if(a){
+      html+='<div class="sgname">'+esc(a.name)+'</div><div class="muted">'+esc(a.position||"")+'</div>'
+        +'<div class="muted ltr">'+esc(a.at)+' · '+esc(a.by)+'</div>'
+        +(a.valid===false?'<div class="sgbad">⚠ تغيّرت بيانات البلاغ بعد التوقيع</div>':'<div class="sgok">✓ توقيع سليم · <span class="ltr">'+esc(String(a.docHash).slice(0,12))+'</span></div>')
+        +((a.by===me||(state.perms&&state.perms.users))?'<button type="button" class="btn btn-ghost sgun" data-r="'+role+'">إلغاء التوقيع</button>':'');
+    } else if(!closed){
+      html+='<div class="muted">يُفعَّل التوقيع بعد «تم الإصلاح»</div>';
+    } else if(can){
+      html+='<button type="button" class="btn btn-primary sgsign" data-r="'+role+'">✍ توقيع</button>';
+    } else html+='<div class="muted">بانتظار التوقيع</div>';
+    html+='</div>';
+  });
+  return html+'</div>';
+}
+function tkSignFlow(t,role){
+  var go=function(){
+    if(!SG.mine.length){ toast("سجّل توقيعك أولاً"); openSigManager(); return; }
+    var id=SG.mine[0].id;
+    if(SG.mine.length>1){ var ch=prompt("لديك أكثر من توقيع، اكتب رقمه:\n"+SG.mine.map(function(s,i){return (i+1)+") "+s.name+(s.position?" — "+s.position:"");}).join("\n"),"1"); if(ch==null) return; var k=SG.mine[(+ch||1)-1]; if(!k) return; id=k.id; }
+    sgAskPin(id,"اعتماد "+t.TicketID+" — "+SG_ROLE_TXT[role],function(img,tag){
+      run("signTicketSvc",t.TicketID,role,id,tag,img).then(function(r){ if(!r||!r.ok) return sgErr(r); tkApply(r); toast("تم التوقيع إلكترونياً"); openTicket(t.TicketID); }).catch(function(){ toast("تعذّر التوقيع"); });
+    });
+  };
+  if(SG.loaded) go(); else sgLoad().then(go);
+}
 function openTicket(id){
   var t=(state.tickets||[]).filter(function(x){return x.TicketID===id;})[0]; if(!t) return;
   var h=[]; try{ h=JSON.parse(t.History||"[]"); }catch(e){}
@@ -879,8 +1024,11 @@ function openTicket(id){
     return '<li><div><b>'+esc(x.act)+'</b> <span class="muted" dir="ltr">'+esc(x.at)+' · '+esc(x.by)+'</span></div>'+(x.text&&x.act!=="إنشاء"?'<div>'+esc(x.text)+'</div>':'')+'</li>'; }).join("")+'</ol>';
   info='<div class="form-actions" style="justify-content:flex-start;margin:0 0 10px"><button type="button" class="btn btn-primary" id="tkSR">📄 تقرير الخدمة (Service Report)</button></div>'+info;
   $("#tkTitleH").textContent=t.TicketID+" — "+t.Title;
-  $("#tkBody").innerHTML=info+act+hist;
+  $("#tkBody").innerHTML=info+tkSigSection(t)+act+hist;
   $("#tkSR").onclick=function(){ tkServiceReport(t); };
+  $$("#tkBody .sgsign").forEach(function(b){ b.onclick=function(){ tkSignFlow(t,b.dataset.r); }; });
+  $$("#tkBody .sgun").forEach(function(b){ b.onclick=function(){ if(!confirm("إلغاء هذا التوقيع؟")) return;
+    run("unsignTicketSvc",t.TicketID,b.dataset.r).then(function(r){ if(!r||!r.ok) return sgErr(r); tkApply(r); toast("تم إلغاء التوقيع"); openTicket(t.TicketID); }); }; });
   $$("#tkBody [data-a]").forEach(function(b){ b.onclick=function(){
     var a=b.dataset.a, note=($("#tkNote")&&$("#tkNote").value||"").trim(), val="";
     var done=function(res,msg){ if(tkApply(res)){ toast(msg); openTicket(t.TicketID); } else b.disabled=false; };
@@ -956,6 +1104,7 @@ function boot(){
   $("#addDeviceBtn").onclick=addDevice;
   $("#usersBtn").onclick=openUsers;
   $("#clearFilters").onclick=clearAllFilters;
+  $("#sigBtn").onclick=openSigManager;
   $("#tkForm").addEventListener("submit",submitTicket); $("#tkRoomQ").addEventListener("input",tkSearchRooms); $("#tkRoomQ").addEventListener("focus",function(){ if(!$("#tkRoom").value) tkSearchRooms(); });
   $("#tkRoomQ").addEventListener("keydown",tkRoomKeys); $("#tkRoomQ").addEventListener("blur",function(){ setTimeout(tkHideList,150); });
   $("#detailReport").onclick=function(){ openTicketForm(state.detailId||""); };

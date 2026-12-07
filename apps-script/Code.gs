@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '5.5';
+var APP_VERSION = '5.6';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -330,7 +330,7 @@ function seedRooms(){
 // ============================================================
 var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
                    'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
-                   'ClosedAt','ClosedBy','Resolution','History'];
+                   'ClosedAt','ClosedBy','Resolution','History','Signatures'];
 var TICKET_STATUS = ['جديد','قيد المعالجة','تحت الاختبار','معلّق','تم الإصلاح'];
 var TICKET_DONE = 'تم الإصلاح';
 function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
@@ -364,7 +364,7 @@ function hist_(t, email, act, text){
 function listTicketsSvc(){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
   var all = can_(email,'edit');
-  var list = readTickets_().filter(function(t){ return all || t.Reporter.toLowerCase() === email; }).map(pubTicket_);
+  var list = readTickets_().filter(function(t){ return all || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
   return { ok:true, tickets:list, manage:all, me:email };
 }
 function createTicketSvc(d){
