@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.2";
+var APPV = "5.3";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -762,6 +762,7 @@ function tkServiceReport(t){
    +'@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Calibri,Arial,Tahoma,sans-serif;font-size:13px;color:#111;margin:0;background:#eee}'
    +'.page{width:190mm;min-height:277mm;margin:10px auto;background:#fff;padding:8mm}'
    +'.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #5b2a86;padding-bottom:6px;margin-bottom:8px}.hd img{height:44px;margin-inline-end:10px}.hd h1{margin:0;font-size:22px;color:#5b2a86;text-align:right}.hd small{display:block;color:#555;font-size:12px}'
+   +'.zh img{display:block;width:100%;height:auto;margin-bottom:6px}.srt{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:700;margin:2px 2px 6px}.srt .cid{color:#555;font-size:13px}'
    +'.box{border:1.5px solid #333}.bar{background:#d9d9d9;text-align:center;font-weight:700;padding:3px;border-top:1.5px solid #333;border-bottom:1.5px solid #333}.box>.bar:first-child{border-top:0}'
    +'.row{display:flex;align-items:flex-end;gap:8px;padding:4px 8px}.row label.l{white-space:nowrap;min-width:110px;text-align:right}.row .sp{flex:1}'
    +'input.ln{border:0;border-bottom:1px solid #333;font:inherit;padding:2px 4px;flex:1 1 0;min-width:0;width:0;background:transparent;unicode-bidi:plaintext}input.ln.sm{flex:0 0 120px;width:120px}.row label.l.s{min-width:0}'
@@ -773,8 +774,8 @@ function tkServiceReport(t){
    +'@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;width:auto;min-height:0;padding:0}input.ln,textarea{color:#000}textarea{resize:none}}'
    +'</style></head><body>'
    +'<div class="toolbar" dir="rtl"><span>كل الحقول قابلة للتعديل — عدّل ما تحتاج ثم اطبع أو احفظ PDF</span><button class="p" onclick="window.print()">🖨 طباعة / حفظ PDF</button></div>'
-   +'<div class="page"><div class="hd"><div><img src="'+logo+'logo-sru.png" onerror="this.remove()"><img src="'+logo+'logo-ictd.png" onerror="this.remove()"><img src="'+logo+'logo-itoc.png" onerror="this.remove()"></div>'
-   +'<div><h1 contenteditable="true">Service Report</h1><small contenteditable="true">تقرير خدمة — '+esc(t.TicketID)+'</small></div></div>'
+   +'<div class="page"><div class="zh"><img src="'+logo+'zone-header.png" alt="Zone Connect Co."></div>'
+   +'<div class="srt"><span contenteditable="true">Service Report</span><span class="cid" contenteditable="true">'+esc(t.TicketID)+'</span></div>'
    +'<div class="box">'
    +'<div class="bar">Client Information</div>'
    +'<div class="row"><label class="l">Requested By:</label>'+inp(t.Reporter)+'</div>'

@@ -3,6 +3,9 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## v5.3 — 2026-12-07
+- تقرير الخدمة: ترويسة Zone Connect Co. أعلى التقرير كما في النموذج الأصلي (assets/logos/zone-header.png).
+
 ## v5.2 — 2026-12-07
 - زر «📄 تقرير الخدمة (Service Report)» في تفاصيل كل بلاغ: تقرير بتخطيط نموذج Service Report (Client Information · Problem Description · AV Engineer · Client Approval) تُملأ بياناته تلقائياً من البلاغ والقاعة وسجل المتابعة، وكل حقل وخانة اختيار قابلة للتعديل، ثم طباعة أو حفظ PDF بمقاس A4.
 
