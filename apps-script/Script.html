@@ -604,7 +604,7 @@ function tkHours(t){ var a=tkDate(t.CreatedAt), b=tkClosed(t)?tkDate(t.ClosedAt)
 function tkDur(h){ return h<1?Math.round(h*60)+" د":h<48?h.toFixed(1)+" س":(h/24).toFixed(1)+" يوم"; }
 function tkLoad(){ return run("listTicketsSvc").then(tkApply).catch(function(){ toast("تعذّر تحميل البلاغات"); }); }
 function tkApply(res){ if(!res||!res.ok){ toast(TK_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return false; }
-  state.tickets=res.tickets||[]; state.tkManage=!!res.manage; state.sgSigners=res.signers||{}; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
+  state.tickets=res.tickets||[]; state.tkManage=!!res.manage; state.sgSigners=res.signers||state.sgSigners||{}; tkBadge(); if(state.view==="tickets") renderTickets(); return true; }
 function tkBadge(){ var n=(state.tickets||[]).filter(function(t){return !tkClosed(t);}).length, b=$("#tkBadge");
   if(b){ b.textContent=n; b.classList.toggle("hidden",!n); } }
 function tkFiltered(){
