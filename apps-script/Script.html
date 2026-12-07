@@ -64,7 +64,7 @@ applyTheme();
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "6.9";
+var APPV = "7.0";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -909,13 +909,18 @@ function srDoc(title,pages,note,w0){
    +'.toolbar{position:sticky;top:0;background:#3b0f6b;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-family:Tahoma,sans-serif;z-index:5}'
    +'.toolbar button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer}.toolbar .p{background:#16a34a;color:#fff}.toolbar span{font-size:13px;opacity:.9}'
    +'.sggrid{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid #999;margin-top:8px}.sgcell{padding:4px 4px 4px;border-bottom:1px solid #ccc}.sgcell:nth-child(odd){border-right:1px solid #ccc}.sgt{font-weight:700;font-size:12px;text-align:center;background:#f2f2f2;padding:3px;margin:-6px -4px 4px}'
-   +'.sgbox{flex:1 1 0;min-width:0;border-bottom:1px solid #333;display:flex;align-items:center;gap:6px;padding:1px 0}.sgbox img{height:30px;max-width:38%;width:auto;object-fit:contain;flex:0 0 auto}.sgbox .stamp{flex:1 1 0;min-width:0;font-size:8px;color:#0b5c2a;line-height:1.25;text-align:left;border:1px dashed #16a34a;border-radius:4px;padding:1px 4px}'
+   +'.sgbox{flex:1 1 0;min-width:0;border-bottom:1px solid #333;display:flex;align-items:center;gap:6px;padding:1px 0}.sgbox img{height:44px;max-width:45%;width:auto;object-fit:contain;flex:0 0 auto}.sgbox .stamp{flex:1 1 0;min-width:0;font-size:8px;color:#0b5c2a;line-height:1.25;text-align:left;border:1px dashed #16a34a;border-radius:4px;padding:1px 4px}'
    +'.ft{margin-top:6px;font-size:10px;color:#777;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #ddd;padding-top:4px}.ft img{height:9mm;width:auto}'
    +'.page{page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}'
    +'@media print{html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.toolbar{display:none}.page{margin:0;width:auto;height:270mm;padding:0;overflow:visible}.box{border:1.5px solid #333 !important}input.ln,textarea{color:#000}textarea{resize:none}}'
    +'</style></head><body>'
    +'<div class="toolbar" dir="rtl"><span>'+esc(note||"كل الحقول قابلة للتعديل — عدّل ما تحتاج ثم اطبع أو احفظ PDF")+'</span><button class="p" onclick="window.print()">🖨 طباعة / حفظ PDF</button></div>'
    +pages.join("")
+   +'<script>(function(){function trim(img){try{var c=document.createElement("canvas"),w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;c.width=w;c.height=h;var x=c.getContext("2d");x.drawImage(img,0,0);'
+   +'var d=x.getImageData(0,0,w,h).data,t=h,l=w,r=-1,b=-1;for(var y=0;y<h;y++)for(var i=0;i<w;i++){var k=(y*w+i)*4;if(d[k+3]>20&&(d[k]<200||d[k+1]<200||d[k+2]<200)){if(y<t)t=y;if(y>b)b=y;if(i<l)l=i;if(i>r)r=i;}}'
+   +'if(r<0)return;var p=4;l=Math.max(0,l-p);t=Math.max(0,t-p);r=Math.min(w-1,r+p);b=Math.min(h-1,b+p);var o=document.createElement("canvas");o.width=r-l+1;o.height=b-t+1;'
+   +'o.getContext("2d").drawImage(c,l,t,o.width,o.height,0,0,o.width,o.height);img.onload=null;img.src=o.toDataURL("image/png");}catch(e){}}'
+   +'document.querySelectorAll(".sgbox img").forEach(function(im){if(im.complete)trim(im);else im.onload=function(){trim(im);};});})();<\/script>'
    +'<script>(function(){function fit(){document.querySelectorAll(".actwrap").forEach(function(w){var t=w.querySelector("textarea"),z=w.querySelector(".zline");'
    +'var m=document.createElement("div"),cs=getComputedStyle(t);m.style.cssText="position:absolute;visibility:hidden;white-space:pre-wrap;word-wrap:break-word;";'
    +'["width","font","fontSize","fontFamily","lineHeight","padding","letterSpacing","direction"].forEach(function(k){m.style[k]=cs[k];});m.style.width=t.clientWidth+"px";'
@@ -953,6 +958,18 @@ function sgSeal(dataUrl,pin){
       return { enc:{salt:sgToB64(salt),iv:sgToB64(iv),ct:sgToB64(ct),iter:SG_ITER}, auth:{salt:aSalt,tag:tag} }; }); });
 }
 function sgOpen(enc,pin){ return sgEncKey(pin,sgFromB64(enc.salt),enc.iter).then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM",iv:sgFromB64(enc.iv)},k,sgFromB64(enc.ct)); }).then(function(pt){ return SG_TD.decode(pt); }); }
+/** v7.0: crops the empty margin around a drawn/uploaded signature (white or transparent pixels). */
+function sgTrimCanvas(c,type){
+  try{
+    var w=c.width,h=c.height,d=c.getContext("2d").getImageData(0,0,w,h).data,t=h,l=w,r=-1,b=-1;
+    for(var y=0;y<h;y++) for(var i=0;i<w;i++){ var k=(y*w+i)*4; if(d[k+3]>20&&(d[k]<200||d[k+1]<200||d[k+2]<200)){ if(y<t)t=y; if(y>b)b=y; if(i<l)l=i; if(i>r)r=i; } }
+    if(r<0) return c.toDataURL(type||"image/png");
+    var p=6; l=Math.max(0,l-p); t=Math.max(0,t-p); r=Math.min(w-1,r+p); b=Math.min(h-1,b+p);
+    var o=document.createElement("canvas"); o.width=r-l+1; o.height=b-t+1; var ox=o.getContext("2d");
+    if(type==="image/jpeg"){ ox.fillStyle="#fff"; ox.fillRect(0,0,o.width,o.height); }
+    ox.drawImage(c,l,t,o.width,o.height,0,0,o.width,o.height); return o.toDataURL(type||"image/png",0.85);
+  }catch(e){ return c.toDataURL(type||"image/png"); }
+}
 function sgPinOk(p){ return p.length>=8 && /\d/.test(p) && /[A-Za-z؀-ۿ]/.test(p); }
 function sgLoad(){ return run("sgListSvc").then(function(r){ if(r&&r.ok){ SG.mine=r.mine||[]; SG.all=r.all||[]; SG.admin=!!r.admin; SG.loaded=true; } return r; }); }
 function sgErr(r){ toast((r&&r.error)||"تعذّر تنفيذ الطلب"); }
@@ -1004,7 +1021,7 @@ function renderSigNew(){
     var name=$("#sgName").value.trim(), p1=$("#sgPin1").value, p2=$("#sgPin2").value, btn=this;
     if(!name) return toast("اكتب الاسم"); if(!drawn) return toast("ارسم التوقيع أو ارفع صورته");
     if(!sgPinOk(p1)) return toast("الرقم السري 8 خانات على الأقل ويحتوي أرقاماً وحروفاً"); if(p1!==p2) return toast("الرقمان السريان غير متطابقين");
-    var img=c.toDataURL("image/png"); if(img.length>110000) img=c.toDataURL("image/jpeg",0.8);
+    var img=sgTrimCanvas(c); if(img.length>110000) img=sgTrimCanvas(c,"image/jpeg");
     btn.disabled=true; btn.textContent="جارٍ التشفير…";
     sgSeal(img,p1).then(function(s){ return run("sgAddSvc",{name:name,position:$("#sgPos").value.trim(),enc:s.enc,auth:s.auth}); })
       .then(function(r){ if(!r||!r.ok){ btn.disabled=false; btn.textContent="🔒 تشفير وحفظ التوقيع"; return sgErr(r); } SG.mine=r.mine; SG.all=r.all; renderSigManager(); toast("تم تسجيل توقيعك"); })
