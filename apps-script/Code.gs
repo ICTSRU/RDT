@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '5.9';
+var APP_VERSION = '6.0';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -344,9 +344,11 @@ function ticketsSheet_(){
 }
 function readTickets_(){
   var sh = ticketsSheet_(), v = sh.getDataRange().getValues(); if(v.length < 2) return [];
-  var head = v[0], out = [];
+  var head = v[0], out = [], tz = Session.getScriptTimeZone() || 'Asia/Riyadh';
   for(var r=1;r<v.length;r++){ if(!v[r][head.indexOf('TicketID')]) continue;
-    var o = { _row:r+1 }; TICKET_COLS.forEach(function(c){ var i=head.indexOf(c); o[c] = i>=0 ? String(v[r][i]==null?'':v[r][i]) : ''; });
+    var o = { _row:r+1 }; TICKET_COLS.forEach(function(c){ var i=head.indexOf(c), x=i>=0?v[r][i]:'';
+      // v6.0: the Sheet turns "2026-12-07 10:00:00" into a Date — keep it as the same text
+      o[c] = (x instanceof Date) ? Utilities.formatDate(x, tz, 'yyyy-MM-dd HH:mm:ss') : String(x==null?'':x); });
     out.push(o); }
   return out;
 }

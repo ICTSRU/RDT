@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.9";
+var APPV = "6.0";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -961,14 +961,27 @@ function renderSigPinChange(id){
   };
 }
 /** Asks for the PIN of signature `id`, verifies it with the server and decrypts the picture locally. cb(img, tag) */
+/** v6.0: masked PIN dialog instead of the browser's prompt box. sigs = signatures to choose from; cb(pin, sig) */
+function sgPinDialog(title,sigs,cb){
+  $("#pinTitle").textContent=title; var sel=$("#pinSig");
+  sel.innerHTML=sigs.map(function(s){ return '<option value="'+esc(s.id)+'">'+esc(s.name)+(s.position?" — "+esc(s.position):"")+'</option>'; }).join("");
+  $("#pinSigWrap").classList.toggle("hidden",sigs.length<2);
+  var inp=$("#pinInput"); inp.value=""; inp.type="password";
+  $("#pinEye").onclick=function(){ inp.type=inp.type==="password"?"text":"password"; inp.focus(); };
+  $("#pinForm").onsubmit=function(e){ e.preventDefault(); var pin=inp.value; if(!pin) return;
+    var s=sigs.filter(function(x){return x.id===sel.value;})[0]||sigs[0]; inp.value=""; inp.type="password"; closeModal("pinModal"); cb(pin,s); };
+  openModal("pinModal"); setTimeout(function(){ inp.focus(); },50);
+}
+/** Asks for the PIN, verifies it with the server and decrypts the picture locally. id=null → choose among all my signatures. cb(img, tag, sig) */
 function sgAskPin(id,title,cb){
-  var s=SG.mine.filter(function(x){return x.id===id;})[0]; if(!s) return toast("التوقيع غير موجود");
-  var pin=prompt(title+" — أدخل الرقم السري لتوقيع «"+s.name+"»:"); if(pin==null) return;
-  var tag; toast("جارٍ التحقق…");
-  sgAuthTag(pin,s.authSalt,s.iter).then(function(t){ tag=t; return run("sgUnlockSvc",id,t); })
-    .then(function(r){ if(!r||!r.ok) throw r; return sgOpen(r.enc,pin); })
-    .then(function(img){ cb(img,tag); })
-    .catch(function(r){ sgErr(r&&r.error?r:{error:"تعذّر فك التوقيع — تأكد من الرقم السري"}); });
+  var list=id?SG.mine.filter(function(x){return x.id===id;}):SG.mine.slice(); if(!list.length) return toast("التوقيع غير موجود");
+  sgPinDialog(title,list,function(pin,s){
+    var tag; toast("جارٍ التحقق…");
+    sgAuthTag(pin,s.authSalt,s.iter).then(function(t){ tag=t; return run("sgUnlockSvc",s.id,t); })
+      .then(function(r){ if(!r||!r.ok) throw r; return sgOpen(r.enc,pin); })
+      .then(function(img){ cb(img,tag,s); })
+      .catch(function(r){ sgErr(r&&r.error?r:{error:"تعذّر فك التوقيع — تأكد من الرقم السري"}); });
+  });
 }
 function tkSigs(t){ var s={}; try{ s=JSON.parse(t.Signatures||"{}")||{}; }catch(e){}
   if(s.tech&&!s.srutech) s.srutech=s.tech; if(s.client&&!s.ops) s.ops=s.client; delete s.tech; delete s.client; return s; }
@@ -995,10 +1008,8 @@ function tkSigSection(t){
 function tkSignFlow(t,role){
   var go=function(){
     if(!SG.mine.length){ toast("سجّل توقيعك أولاً"); openSigManager(); return; }
-    var id=SG.mine[0].id;
-    if(SG.mine.length>1){ var ch=prompt("لديك أكثر من توقيع، اكتب رقمه:\n"+SG.mine.map(function(s,i){return (i+1)+") "+s.name+(s.position?" — "+s.position:"");}).join("\n"),"1"); if(ch==null) return; var k=SG.mine[(+ch||1)-1]; if(!k) return; id=k.id; }
-    sgAskPin(id,"اعتماد "+t.TicketID+" — "+SG_ROLE_TXT[role],function(img,tag){
-      run("signTicketSvc",t.TicketID,role,id,tag,img).then(function(r){ if(!r||!r.ok) return sgErr(r); tkApply(r); toast("تم التوقيع إلكترونياً"); openTicket(t.TicketID); }).catch(function(){ toast("تعذّر التوقيع"); });
+    sgAskPin(null,"اعتماد "+t.TicketID+" — "+SG_ROLE_TXT[role],function(img,tag,s){
+      run("signTicketSvc",t.TicketID,role,s.id,tag,img).then(function(r){ if(!r||!r.ok) return sgErr(r); tkApply(r); toast("تم التوقيع إلكترونياً"); openTicket(t.TicketID); }).catch(function(){ toast("تعذّر التوقيع"); });
     });
   };
   if(SG.loaded) go(); else sgLoad().then(go);
