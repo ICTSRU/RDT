@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '7.1';
+var APP_VERSION = '7.2';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -55,6 +55,31 @@ function usersSheet_(){
     ADMIN_EMAILS.forEach(function(e){ sh.appendRow([e.toLowerCase(), 'admin', 'نُقل من قائمة المشرفين السابقة', 'system', nowStr_()]); });
   }
   return sh;
+}
+/* v7.1: ITOC Team Directory v1.0 — every member with an e-mail gets the «editor» role (one time).
+   Members who already have a role keep it; the platform owner is skipped. سراج has no e-mail yet. */
+var ITOC_TEAM_EDITORS = [
+  ['nabounar@sr.edu.sa','Dr. Nasser Abounar — Chief Executive (CIO) · ICTD'],
+  ['m.elmahdy@sr.edu.sa','Mohamed ElMahdy — IT Operations Manager · ITOC'],
+  ['m.nawaz@sr.edu.sa','Mohamed Nawaz — Networks & Cybersecurity Manager · NOC'],
+  ['m.omar@sr.edu.sa','Mohamed Omar — Digital Support & Services Center Manager · DSSC'],
+  ['m.saleh@sr.edu.sa','Mohamed Saleh — Application Developer · AAU'],
+  ['a.alrowedan@sr.edu.sa','Ammar Alrowedan — Technical Support, E-Learning · DSSC'],
+  ['n.alrashidi@sr.edu.sa','Nayed Alrashidi — Technical Support Officer · DSSC'],
+  ['a.alawaji@sr.edu.sa','Abd Alazez Alawaji — Technical Support Officer · DSSC'],
+  ['a.alaqeel@sr.edu.sa','Azzam Alaqeel — Technical Support, Audio-Visual · DSSC'],
+  ['a.alolayan@sr.edu.sa','Asma Alolayan — Technical Support, Female Campus · DSSC'],
+  ['s.albusayli@sr.edu.sa','Shath Albusyli — Technical Support, Female Campus · DSSC'],
+  ['i.almutairi@sr.edu.sa','Inshrah Almutairi — Technical Support, Female Campus · DSSC']
+];
+function itocEditorsSeed_(){
+  if(metaGet_('users_itoc_editors_v1')) return;
+  var sh=usersSheet_(), m=usersMap_(), added=[];
+  ITOC_TEAM_EDITORS.forEach(function(x){ var e=x[0];
+    if(isOwner_(e) || m[e]) return;
+    sh.appendRow([e,'editor',x[1]+' (ITOC Team Directory v1.0)','system',nowStr_()]); added.push(e); });
+  metaSet_('users_itoc_editors_v1','added '+added.length+': '+added.join(', '));
+  if(added.length) logAccess_('system','SetRole:editor:'+added.join(','));
 }
 function usersMap_(){
   var v = usersSheet_().getDataRange().getValues(), m = {};
@@ -121,6 +146,7 @@ function getBootstrap(){
   var email = currentUser_();
   if(!email) return { ok:false, error:'unauthorized' };
   logAccess_(email, 'Login');
+  try { itocEditorsSeed_(); } catch(e) {}
   var migration = null;
   if(can_(email,'edit')){
     try { var m = runMigrations_(email); if(m) migration = { changed: m.changed }; }
@@ -163,6 +189,7 @@ function uploadFileSvc(roomId, filename, mimeType, dataBase64){
 
 // ---- Admin Panel API (admin role only) ---------------------
 function listUsersSvc(){
+  try { itocEditorsSeed_(); } catch(e) {}
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
   if(!can_(email,'users')) return { ok:false, error:'forbidden' };
   var m = usersMap_(), list = Object.keys(m).map(function(k){ var u=m[k]; return {email:u.email, role:u.role, note:u.note, addedBy:u.addedBy, addedAt:u.addedAt, owner:isOwner_(u.email)}; });
@@ -390,6 +417,7 @@ function hist_(t, email, act, text){
 }
 function listTicketsSvc(){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  try { itocEditorsSeed_(); } catch(e) {}
   try { sgSignersMigrate_(); } catch(e) {}
   try { tkDateRepair_(); } catch(e) {}
   try { tkDefaultAssignMigrate_(); } catch(e) {}
