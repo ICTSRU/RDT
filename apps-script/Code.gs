@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '6.0';
+var APP_VERSION = '6.1';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -335,6 +335,13 @@ var TICKET_STATUS = ['جديد','قيد المعالجة','تحت الاختبا
 var TICKET_DONE = 'تم الإصلاح';
 function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
 var TICKET_PRIO   = ['عاجل','عالي','متوسط','منخفض'];
+var TICKET_DEFAULT_ASSIGNEE = 'av@sr.edu.sa';   // v6.1: every ticket is assigned here automatically
+/** One-time (v6.1): assign every existing unassigned ticket to TICKET_DEFAULT_ASSIGNEE. */
+function tkDefaultAssignMigrate_(){
+  if(metaGet_('tk_default_assignee_v1')) return;
+  var n=0; readTickets_().forEach(function(t){ if(!t.AssignedTo){ t.AssignedTo=TICKET_DEFAULT_ASSIGNEE; hist_(t,'system','إسناد تلقائي إلى '+TICKET_DEFAULT_ASSIGNEE,''); writeTicket_(t); n++; } });
+  metaSet_('tk_default_assignee_v1','assigned '+n+' tickets to '+TICKET_DEFAULT_ASSIGNEE);
+}
 function ticketsSheet_(){
   var sh = sheet_('Tickets', TICKET_COLS);
   var lastCol = Math.max(sh.getLastColumn(),1), head = sh.getRange(1,1,1,lastCol).getValues()[0];
@@ -365,6 +372,7 @@ function hist_(t, email, act, text){
 }
 function listTicketsSvc(){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  try { tkDefaultAssignMigrate_(); } catch(e) {}
   var all = can_(email,'edit'), seeAll = all || sgIsFixedSigner_(email);   // fixed report signers see every ticket (read-only)
   var list = readTickets_().filter(function(t){ return seeAll || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
   return { ok:true, tickets:list, manage:all, me:email, signers:sgFixed_() };
@@ -384,9 +392,10 @@ function createTicketSvc(d){
       RoomID:room.RoomID, RoomName:room.RoomName, Building:room.Building,
       DeviceID:String(d.DeviceID||'').slice(0,40), DeviceName:String(d.DeviceName||'').slice(0,120),
       Category:String(d.Category||'أخرى').slice(0,60), Priority: TICKET_PRIO.indexOf(d.Priority)>=0 ? d.Priority : 'متوسط',
-      Title:title, Description:desc, Status:'جديد', AssignedTo:'', UpdatedAt:now, UpdatedBy:email,
+      Title:title, Description:desc, Status:'جديد', AssignedTo:TICKET_DEFAULT_ASSIGNEE, UpdatedAt:now, UpdatedBy:email,
       ClosedAt:'', ClosedBy:'', Resolution:'', History:'[]' };
     hist_(t, email, 'إنشاء', title);
+    hist_(t, 'system', 'إسناد تلقائي إلى '+TICKET_DEFAULT_ASSIGNEE, '');
     writeTicket_(t);
   } finally { lock.releaseLock(); }
   logAccess_(email, 'TicketCreate:' + t.TicketID);
