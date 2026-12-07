@@ -3,6 +3,9 @@
 يتبع هذا السجل ترقيم إصدار برقم عشري واحد (… 1.9 → 2.0).
 Semantic single-decimal versioning (… 1.9 → 2.0).
 
+## v6.7 — 2026-12-07
+- تقرير الخدمة بحجم A4 كامل دائماً: الصفحة بارتفاع ثابت، وخانة Initial Action تتمدد بأسطر فارغة لتملأ المساحة المتبقية؛ وكذلك كل صفحة في الطباعة المجمّعة.
+
 ## v6.6 — 2026-12-07
 - English version: «English / العربية» button in the header. The whole interface switches to English and left-to-right — pages, filters, tables, tickets center, forms, messages, confirmations and printed reports. User-entered data (room names, ticket text) stays as typed. Dictionary of ~480 phrases (I18N_EN in Script.html).
 - Dark mode: 🌙 / ☀ button in the header; dark surfaces for every page, table, card, form and dialog; logos and the signature pad stay on white. Language and theme are remembered per browser.
