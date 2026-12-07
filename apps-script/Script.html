@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.6";
+var APPV = "5.7";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -675,7 +675,7 @@ function renderTickets(){
       +'<span class="spacer"></span><button type="button" class="btn tk-close" id="srAll"'+(SR.length?'':' disabled')+'>🖨 طباعة / حفظ الكل PDF ('+SR.length+')</button></div>'
       +(SR.length?'<div class="tcard"><div class="twrap"><table class="rtable"><thead><tr><th>الرقم</th><th>تاريخ البلاغ</th><th>القاعة</th><th>العنوان</th><th>الحالة</th><th>الفني</th><th>تاريخ الإصلاح</th><th>التوقيعات</th><th></th></tr></thead><tbody>'
         +SR.map(function(t){ return '<tr><td class="ltr"><b>'+esc(t.TicketID)+'</b></td><td class="ltr">'+esc(String(t.CreatedAt).slice(0,10))+'</td><td>'+esc(t.RoomName)+'</td><td>'+esc(t.Title)+'</td><td>'+tkPill(tkClosed(t)?TK_DONE:t.Status)+'</td><td class="ltr">'+esc(t.AssignedTo||"—")+'</td><td class="ltr">'+esc(String(t.ClosedAt||"—").slice(0,10))+'</td>'
-          +'<td>'+(function(s){ var n=Object.keys(s).length; return n?'<span class="tkpill s-closed">✍ '+n+'/2</span>':'<span class="muted">—</span>'; })(tkSigs(t))+'</td><td><button type="button" class="btn btn-ghost srone" data-id="'+esc(t.TicketID)+'">📄 عرض</button></td></tr>'; }).join("")+'</tbody></table></div></div>'
+          +'<td>'+(function(s){ var n=Object.keys(s).length; return n?'<span class="tkpill '+(n>=4?'s-closed':'s-prog')+'">✍ '+n+'/4</span>':'<span class="muted">—</span>'; })(tkSigs(t))+'</td><td><button type="button" class="btn btn-ghost srone" data-id="'+esc(t.TicketID)+'">📄 عرض</button></td></tr>'; }).join("")+'</tbody></table></div></div>'
         :'<div class="empty">لا توجد بلاغات في هذه الفترة.</div>');
   } else if(state.tkTab==="reports"){
     var r=tkReportBuild(state.tkReport);
@@ -810,8 +810,10 @@ function srPage(t,imgs){
    +'<div class="bar">* Client Approval - Closed Ticket *</div>'
    +'<div class="row"><span class="sp"></span><label class="l">Close Date:</label>'+inp(d(t.ClosedAt),"sm")+'</div>'
    +'<div class="row"><span class="sp"></span><label class="l">Close Time:</label>'+inp(tm(t.ClosedAt),"sm")+'</div>'
-   +'<div class="row" style="margin-top:14px"><label class="l">Authorized Personnel Name:</label>'+inp(sg.client?sg.client.name:"")+'<label class="l s">Technical Support:</label>'+inp(sg.tech?sg.tech.name:(t.ClosedBy||t.AssignedTo))+'</div>'
-   +'<div class="row" style="margin-top:14px;padding-bottom:18px"><label class="l">Signature:</label>'+sbox("client")+'<label class="l s">Signature:</label>'+sbox("tech")+'</div>'
+   +'<div class="sggrid">'+SG_ROLES_ORDER.map(function(role){ var a=sg[role];
+      return '<div class="sgcell"><div class="sgt">'+SG_ROLE_TXT[role]+'</div>'
+        +'<div class="row"><label class="l s">Name:</label>'+inp(a?a.name:"")+'</div>'
+        +'<div class="row"><label class="l s">Signature:</label>'+sbox(role)+'</div></div>'; }).join("")+'</div>'
    +'</div><div class="ft">Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University · generated '+rpStamp()+'</div></div>';
 }
 function srDefaults(){ var n=new Date(); function f(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
@@ -846,6 +848,7 @@ function srDoc(title,pages,note,w0){
    +'.cbs{display:flex;gap:6px;padding:3px 8px;align-items:center}.cbs b{min-width:90px;font-weight:400}.cb{flex:1;font-size:12px;white-space:nowrap}'
    +'.toolbar{position:sticky;top:0;background:#3b0f6b;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-family:Tahoma,sans-serif;z-index:5}'
    +'.toolbar button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 16px;cursor:pointer}.toolbar .p{background:#16a34a;color:#fff}.toolbar span{font-size:13px;opacity:.9}'
+   +'.sggrid{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid #999;margin-top:8px}.sgcell{padding:6px 4px 10px;border-bottom:1px solid #ccc}.sgcell:nth-child(odd){border-right:1px solid #ccc}.sgt{font-weight:700;font-size:12px;text-align:center;background:#f2f2f2;padding:3px;margin:-6px -4px 4px}'
    +'.sgbox{flex:1 1 0;min-width:0;border-bottom:1px solid #333;text-align:center}.sgbox img{max-height:60px;max-width:100%;display:block;margin:0 auto}.sgbox .stamp{font-size:9px;color:#0b5c2a;line-height:1.3;text-align:left;border:1px dashed #16a34a;border-radius:4px;padding:2px 4px;margin:2px 0}'
    +'.ft{margin-top:6px;font-size:10px;color:#777;text-align:center}'
    +'.page{page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}'
@@ -867,7 +870,9 @@ function tkServiceReport(t){ var w=window.open("","_blank"); if(!w){ toast("اس
 // The picture placed on a report you sign is kept in a private Drive vault.
 var SG_ITER=310000, SG_TE=new TextEncoder(), SG_TD=new TextDecoder();
 var SG={mine:[],all:[],admin:false,loaded:false};
-var SG_ROLE_TXT={tech:"الدعم الفني — Technical Support",client:"المخوّل بالاعتماد — Authorized Personnel"};
+var SG_ROLES_ORDER=["zone","srutech","dssc","ops"];
+var SG_ROLE_TXT={zone:"Zone Connect Technical Support",srutech:"SRU Technical Support",dssc:"SRU DSSC Manager",ops:"SRU Operation Manager"};
+var SG_ROLE_AR={zone:"الدعم الفني — Zone Connect",srutech:"الدعم الفني — الجامعة",dssc:"مدير DSSC — الجامعة",ops:"مدير العمليات — الجامعة"};
 function sgToB64(buf){ var u=new Uint8Array(buf), s=""; for(var i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
 function sgFromB64(s){ var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
 function sgRand(n){ return crypto.getRandomValues(new Uint8Array(n)); }
@@ -965,13 +970,14 @@ function sgAskPin(id,title,cb){
     .then(function(img){ cb(img,tag); })
     .catch(function(r){ sgErr(r&&r.error?r:{error:"تعذّر فك التوقيع — تأكد من الرقم السري"}); });
 }
-function tkSigs(t){ try{ var s=JSON.parse(t.Signatures||"{}"); return (s&&typeof s==="object")?s:{}; }catch(e){ return {}; } }
+function tkSigs(t){ var s={}; try{ s=JSON.parse(t.Signatures||"{}")||{}; }catch(e){}
+  if(s.tech&&!s.srutech) s.srutech=s.tech; if(s.client&&!s.ops) s.ops=s.client; delete s.tech; delete s.client; return s; }
 function tkSigSection(t){
   var s=tkSigs(t), closed=tkClosed(t), me=String(state.email||"").toLowerCase();
   var html='<div class="section-title">✍ التوقيعات الإلكترونية على تقرير الخدمة</div><div class="sgslots">';
-  ["tech","client"].forEach(function(role){
-    var a=s[role], can=role==="tech"?state.tkManage:true;
-    html+='<div class="sgslot'+(a?' on':'')+'"><div class="l">'+SG_ROLE_TXT[role]+'</div>';
+  SG_ROLES_ORDER.forEach(function(role){
+    var a=s[role], can=state.tkManage;
+    html+='<div class="sgslot'+(a?' on':'')+'"><div class="l">'+SG_ROLE_TXT[role]+'<span class="muted"> · '+SG_ROLE_AR[role]+'</span></div>';
     if(a){
       html+='<div class="sgname">'+esc(a.name)+'</div><div class="muted">'+esc(a.position||"")+'</div>'
         +'<div class="muted ltr">'+esc(a.at)+' · '+esc(a.by)+'</div>'

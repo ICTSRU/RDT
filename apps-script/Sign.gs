@@ -9,9 +9,12 @@
  *  signature: it checks SHA-256(PIN-derived tag + pepper) and locks a signature for
  *  SG_LOCK_MIN minutes after SG_MAX_FAILS wrong PINs.
  *
- *  Each ticket has two signature slots on its Service Report:
- *    tech   — Technical Support          (editor / tech / admin)
- *    client — Authorized Personnel       (any @sr.edu.sa user who can see the ticket)
+ *  v5.7: each ticket has FOUR signature slots on its Service Report (signed by editor / tech / admin):
+ *    zone    — Zone Connect Technical Support
+ *    srutech — SRU Technical Support
+ *    dssc    — SRU DSSC Manager
+ *    ops     — SRU Operation Manager
+ *  Slots signed in v5.6 are read as: tech → srutech, client → ops.
  *  A slot records who signed, with which signature, when, and the SHA-256 of the ticket
  *  content that was signed. If that content changes later, the signature shows as «changed».
  *  The picture printed in the box is kept in a private Drive vault.
@@ -21,7 +24,8 @@ var SG_MAX_FAILS = 5, SG_LOCK_MIN = 15, SG_ITER_MIN = 100000, SG_ITER_MAX = 2000
 var SG_SIGNERS = 'Signers', SG_LOG = 'SigningLog';
 var SG_SIGNER_COLS = ['id','name','position','fileId','encSalt','encIv','iter','authSalt','authHash','fails','lockUntil','status','createdBy','createdAt','updatedAt','ownerEmail'];
 var SG_LOG_COLS = ['timestamp','email','action','ticket','role','signerId','signerName','docHash','result'];
-var SG_ROLES = { tech:'Technical Support', client:'Authorized Personnel' };
+var SG_ROLES = { zone:'Zone Connect Technical Support', srutech:'SRU Technical Support', dssc:'SRU DSSC Manager', ops:'SRU Operation Manager' };
+var SG_LEGACY = { tech:'srutech', client:'ops' };   // v5.6 slot names
 
 /* ---------------- helpers ---------------- */
 function sgProp_(k){ return PropertiesService.getScriptProperties().getProperty(k); }
@@ -127,7 +131,13 @@ function sgTicketHash_(t){
   var keys=['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceName','Category','Priority','Title','Description','AssignedTo','ClosedAt','ClosedBy','Resolution'];
   return sgSha_(keys.map(function(k){ return k+'='+String(t[k]==null?'':t[k]); }).join('\n'));
 }
-function sgSigs_(t){ try { var a=JSON.parse(t.Signatures||'{}'); return (a && typeof a==='object' && !Array.isArray(a)) ? a : {}; } catch(e){ return {}; } }
+function sgSigs_(t){
+  var a={}; try { a=JSON.parse(t.Signatures||'{}'); } catch(e){}
+  if(!a || typeof a!=='object' || Array.isArray(a)) a={};
+  Object.keys(SG_LEGACY).forEach(function(old){ var nw=SG_LEGACY[old];
+    if(a[old]){ if(!a[nw]){ a[nw]=a[old]; a[nw].vk=a[nw].vk||old; } delete a[old]; } });   // vk = vault key of the picture
+  return a;
+}
 /** Adds a «valid» flag to every slot, comparing the stored hash with the ticket as it is now. */
 function sgDecorate_(t){
   var s=sgSigs_(t), h=null;
@@ -140,7 +150,7 @@ function sgCanSee_(email,t){ return can_(email,'edit') || sgNorm_(t.Reporter)===
 function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(){
   var email=sgUser_();
   if(!SG_ROLES[role]) throw new Error('خانة توقيع غير معروفة');
-  if(role==='tech' && !can_(email,'edit')) throw new Error('خانة «الدعم الفني» يوقّعها المحرّر أو الفني أو المدير');
+  if(!can_(email,'edit')) throw new Error('يوقّع تقارير الخدمة المحرّر أو الفني أو المدير');
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
@@ -170,7 +180,7 @@ function unsignTicketSvc(ticketId,role){ return sgWrap_(function(){
     var s=sgSigs_(t), a=s[role]; if(!a) throw new Error('هذه الخانة غير موقّعة');
     if(sgNorm_(a.by)!==sgNorm_(email) && !can_(email,'users')) throw new Error('يلغي التوقيعَ صاحبُه أو المدير فقط');
     delete s[role]; t.Signatures=JSON.stringify(s);
-    var it=sgImgFolder_().getFilesByName(sgVaultName_(ticketId,role)); while(it.hasNext()) it.next().setTrashed(true);
+    var it=sgImgFolder_().getFilesByName(sgVaultName_(ticketId,a.vk||role)); while(it.hasNext()) it.next().setTrashed(true);
     hist_(t,email,'إلغاء توقيع — '+SG_ROLES[role],a.name); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
     sgLog_(email,{action:'unsign',ticket:ticketId,role:role,signerId:a.signerId,signerName:a.name,docHash:a.docHash,result:'success'});
   } finally { lock.releaseLock(); }
@@ -184,7 +194,7 @@ function ticketSigImagesSvc(ids){ return sgWrap_(function(){
     if(!want[t.TicketID] || !sgCanSee_(email,t)) return;
     var s=sgSigs_(t);
     Object.keys(s).forEach(function(role){
-      f=f||sgImgFolder_(); var it=f.getFilesByName(sgVaultName_(t.TicketID,role));
+      f=f||sgImgFolder_(); var it=f.getFilesByName(sgVaultName_(t.TicketID,s[role].vk||role));
       if(it.hasNext()){ try { var j=JSON.parse(it.next().getBlob().getDataAsString()); (out[t.TicketID]=out[t.TicketID]||{})[role]=j.img; } catch(e){} }
     });
   });
