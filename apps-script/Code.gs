@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '7.0';
+var APP_VERSION = '7.1';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -390,6 +390,7 @@ function hist_(t, email, act, text){
 }
 function listTicketsSvc(){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  try { sgSignersMigrate_(); } catch(e) {}
   try { tkDateRepair_(); } catch(e) {}
   try { tkDefaultAssignMigrate_(); } catch(e) {}
   var all = can_(email,'edit'), seeAll = all || sgIsFixedSigner_(email);   // fixed report signers see every ticket (read-only)

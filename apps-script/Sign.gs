@@ -28,7 +28,14 @@ var SG_ROLES = { zone:'Zone Connect Technical Support', srutech:'SRU Technical S
 var SG_LEGACY = { tech:'srutech', client:'ops' };   // v5.6 slot names
 /* v5.8 — who signs each slot. 'reporter' = the account that opened the ticket. Change the e-mails here. */
 /* v5.9: defaults only — admins change them from the Admin Panel (stored in script property RDT_SIGNERS). */
-var SG_FIXED = { zone:'av@sr.edu.sa', srutech:'reporter', dssc:'m.saleh@sr.edu.sa', ops:'m.elmahdy@sr.edu.sa' };
+var SG_FIXED = { zone:'av@sr.edu.sa', srutech:'reporter', dssc:'m.omar@sr.edu.sa', ops:'m.elmahdy@sr.edu.sa' };
+/** One-time (v7.1): SRU DSSC Manager changed from m.saleh@ to m.omar@ — applied only if it is still m.saleh@. */
+function sgSignersMigrate_(){
+  if(metaGet_('signers_dssc_omar_v1')) return;
+  var m=sgFixed_();
+  if(sgNorm_(m.dssc)==='m.saleh@sr.edu.sa'){ m.dssc='m.omar@sr.edu.sa'; PropertiesService.getScriptProperties().setProperty('RDT_SIGNERS',JSON.stringify(m)); }
+  metaSet_('signers_dssc_omar_v1','dssc = '+sgFixed_().dssc);
+}
 function sgFixed_(){
   var m={}; Object.keys(SG_FIXED).forEach(function(k){ m[k]=SG_FIXED[k]; });
   try { var s=JSON.parse(sgProp_('RDT_SIGNERS')||'{}'); Object.keys(m).forEach(function(k){ if(s[k]) m[k]=s[k]; }); } catch(e){}
@@ -38,7 +45,7 @@ function sgSignerOf_(role,t){ var v=sgFixed_()[role]; return v==='reporter' ? sg
 function sgIsFixedSigner_(email){ email=sgNorm_(email); var m=sgFixed_(); return Object.keys(m).some(function(k){ return m[k]!=='reporter' && sgNorm_(m[k])===email; }); }
 /** Admin Panel: read / change who signs each slot. A value is 'reporter' or an @sr.edu.sa e-mail. */
 function getSignersSvc(){ return sgWrap_(function(){
-  var email=sgUser_(); if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  var email=sgUser_(); try { sgSignersMigrate_(); } catch(e){} if(!can_(email,'users')) return { ok:false, error:'forbidden' };
   return { ok:true, signers:sgFixed_(), roles:SG_ROLES, defaults:SG_FIXED };
 }); }
 function saveSignersSvc(map){ return sgWrap_(function(){
