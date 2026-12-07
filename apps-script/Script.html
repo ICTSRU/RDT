@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.8";
+var APPV = "5.9";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -1061,7 +1061,26 @@ function openTicket(id){
   }; });
   openModal("tkModal");
 }
-function openUsers(){ $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
+function loadSigners(){ run("getSignersSvc").then(renderSigners).catch(function(){ $("#signersBox").innerHTML='<div class="muted">تعذّر التحميل</div>'; }); }
+function renderSigners(r){
+  if(!r||!r.ok){ $("#signersBox").innerHTML='<div class="muted">'+esc((r&&r.error)||"تعذّر التحميل")+'</div>'; return; }
+  var order=["zone","srutech","dssc","ops"];
+  $("#signersBox").innerHTML='<table class="rtable"><thead><tr><th>الخانة</th><th>الموقّع</th><th>البريد</th><th>الافتراضي</th></tr></thead><tbody>'
+    +order.map(function(k){ var v=r.signers[k]||"", rep=v==="reporter";
+      return '<tr><td><b>'+esc(r.roles[k])+'</b></td>'
+        +'<td><select data-sgmode="'+k+'"><option value="email"'+(rep?'':' selected')+'>بريد محدد</option><option value="reporter"'+(rep?' selected':'')+'>من فتح البلاغ</option></select></td>'
+        +'<td><input data-sgmail="'+k+'" dir="ltr" placeholder="name@sr.edu.sa" value="'+esc(rep?"":v)+'"'+(rep?' disabled':'')+'></td>'
+        +'<td class="ltr muted">'+esc(r.defaults[k]==="reporter"?"من فتح البلاغ":r.defaults[k])+'</td></tr>'; }).join("")
+    +'</tbody></table><div class="form-actions"><button type="button" class="btn btn-primary" id="signersSave">💾 حفظ الموقّعين</button></div>';
+  $$("#signersBox [data-sgmode]").forEach(function(s){ s.onchange=function(){ var i=$('#signersBox [data-sgmail="'+s.dataset.sgmode+'"]'); i.disabled=s.value==="reporter"; if(!i.disabled) i.focus(); }; });
+  $("#signersSave").onclick=function(){ var m={}, btn=this;
+    order.forEach(function(k){ var mode=$('#signersBox [data-sgmode="'+k+'"]').value; m[k]=mode==="reporter"?"reporter":$('#signersBox [data-sgmail="'+k+'"]').value.trim().toLowerCase(); });
+    btn.disabled=true;
+    run("saveSignersSvc",m).then(function(res){ btn.disabled=false; if(!res||!res.ok) return toast((res&&res.error)||"تعذّر الحفظ"); renderSigners(res); state.sgSigners=res.signers; toast("تم حفظ الموقّعين"); })
+      .catch(function(){ btn.disabled=false; toast("تعذّر الحفظ"); });
+  };
+}
+function openUsers(){ loadSigners(); $("#usersBody").innerHTML='<tr><td colspan="5" class="muted">جارٍ التحميل…</td></tr>'; openModal("usersModal"); run("listUsersSvc").then(renderUsers).catch(function(){ toast("تعذّر تحميل المستخدمين"); }); }
 function renderUsers(res){
   if(!res||!res.ok){ toast(USER_ERR[res&&res.error]||"تعذّر تنفيذ الطلب"); return; }
   var order={admin:0,tech:1,editor:2,viewer:3};

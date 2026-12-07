@@ -9,7 +9,7 @@
  *  signature: it checks SHA-256(PIN-derived tag + pepper) and locks a signature for
  *  SG_LOCK_MIN minutes after SG_MAX_FAILS wrong PINs.
  *
- *  v5.7: each ticket has FOUR signature slots on its Service Report; v5.8: each slot has a set signer (SG_FIXED):
+ *  v5.7: each ticket has FOUR signature slots on its Service Report; v5.8: each slot has a set signer; v5.9: admins set them in the Admin Panel:
  *    zone    — Zone Connect Technical Support
  *    srutech — SRU Technical Support
  *    dssc    — SRU DSSC Manager
@@ -27,9 +27,32 @@ var SG_LOG_COLS = ['timestamp','email','action','ticket','role','signerId','sign
 var SG_ROLES = { zone:'Zone Connect Technical Support', srutech:'SRU Technical Support', dssc:'SRU DSSC Manager', ops:'SRU Operation Manager' };
 var SG_LEGACY = { tech:'srutech', client:'ops' };   // v5.6 slot names
 /* v5.8 — who signs each slot. 'reporter' = the account that opened the ticket. Change the e-mails here. */
+/* v5.9: defaults only — admins change them from the Admin Panel (stored in script property RDT_SIGNERS). */
 var SG_FIXED = { zone:'av@sr.edu.sa', srutech:'reporter', dssc:'m.saleh@sr.edu.sa', ops:'m.elmahdy@sr.edu.sa' };
-function sgSignerOf_(role,t){ var v=SG_FIXED[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
-function sgIsFixedSigner_(email){ email=sgNorm_(email); return Object.keys(SG_FIXED).some(function(k){ return SG_FIXED[k]!=='reporter' && sgNorm_(SG_FIXED[k])===email; }); }
+function sgFixed_(){
+  var m={}; Object.keys(SG_FIXED).forEach(function(k){ m[k]=SG_FIXED[k]; });
+  try { var s=JSON.parse(sgProp_('RDT_SIGNERS')||'{}'); Object.keys(m).forEach(function(k){ if(s[k]) m[k]=s[k]; }); } catch(e){}
+  return m;
+}
+function sgSignerOf_(role,t){ var v=sgFixed_()[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
+function sgIsFixedSigner_(email){ email=sgNorm_(email); var m=sgFixed_(); return Object.keys(m).some(function(k){ return m[k]!=='reporter' && sgNorm_(m[k])===email; }); }
+/** Admin Panel: read / change who signs each slot. A value is 'reporter' or an @sr.edu.sa e-mail. */
+function getSignersSvc(){ return sgWrap_(function(){
+  var email=sgUser_(); if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  return { ok:true, signers:sgFixed_(), roles:SG_ROLES, defaults:SG_FIXED };
+}); }
+function saveSignersSvc(map){ return sgWrap_(function(){
+  var email=sgUser_(); if(!can_(email,'users')) return { ok:false, error:'forbidden' };
+  map=map||{}; var cur=sgFixed_(), out={}, changes=[];
+  Object.keys(SG_ROLES).forEach(function(k){
+    var v=sgNorm_(map[k]||cur[k]);
+    if(v!=='reporter' && !/^[^@\s]+@sr\.edu\.sa$/.test(v)) throw new Error('بريد غير صالح لخانة «'+SG_ROLES[k]+'» — يجب أن يكون @sr.edu.sa');
+    out[k]=v; if(v!==sgNorm_(cur[k])) changes.push(k+': '+cur[k]+' → '+v);
+  });
+  PropertiesService.getScriptProperties().setProperty('RDT_SIGNERS',JSON.stringify(out));
+  if(changes.length){ logAccess_(email,'SetSigners:'+changes.join(' | ')); sgLog_(email,{action:'set-signers',signerName:changes.join(' | '),result:'success'}); }
+  return { ok:true, signers:out, roles:SG_ROLES, defaults:SG_FIXED };
+}); }
 
 /* ---------------- helpers ---------------- */
 function sgProp_(k){ return PropertiesService.getScriptProperties().getProperty(k); }
