@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "5.4";
+var APPV = "5.5";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -660,6 +660,7 @@ function renderTickets(){
       +[["all","بحث في الكل"],["room","اسم أو رقم القاعة"],["device","جهاز"]].map(function(o){return '<option value="'+o[0]+'"'+(state.tkQMode===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join("")+'</select>'
     +'<input id="tkQ" type="search" value="'+esc(state.tkQ)+'" placeholder="'+({all:"ابحث برقم البلاغ، القاعة، الجهاز، العنوان، المبلّغ أو الفني…",room:"اكتب اسم القاعة أو رقمها… مثل 2106 أو طويق",device:"اكتب اسم الجهاز… مثل بروجكتر"}[state.tkQMode])+'" aria-label="بحث في البلاغات">'
     +(state.tkQ?'<span class="tkqn">'+L.length+' نتيجة</span>':'')+'</div>'
+    +(tkActiveFilters()?'<button type="button" class="btn-clear" id="tkClear">✕ إلغاء كل الفلاتر ('+tkActiveFilters()+')</button>':'')
     +'<button type="button" class="btn btn-primary" id="tkNew">＋ بلاغ جديد</button></div>'
     +(state.tkManage?'':'<p class="fhint">تعرض هذه الصفحة البلاغات التي قدّمتها أنت. فريق الدعم يتابعها ويغلقها.</p>');
   var body;
@@ -702,6 +703,7 @@ function renderTickets(){
   $$("#viewHost .tks").forEach(function(b){ b.onclick=function(){ state.tkStatus=b.dataset.s; renderTickets(); }; });
   $$("#viewHost .tkrow").forEach(function(tr){ tr.onclick=function(){ openTicket(tr.dataset.id); }; tr.onkeydown=function(e){ if(e.key==="Enter") openTicket(tr.dataset.id); }; });
   $("#tkNew").onclick=function(){ openTicketForm(""); };
+  if($("#tkClear")) $("#tkClear").onclick=function(){ tkClearFilters(); toast("تم إلغاء كل الفلاتر"); };
   $("#tkQMode").onchange=function(){ state.tkQMode=this.value; renderTickets(); $("#tkQ").focus(); };
   var qi=$("#tkQ"); qi.oninput=function(){ state.tkQ=qi.value; renderTickets(); var n=$("#tkQ"); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
   if($("#srFrom")){
@@ -809,6 +811,15 @@ function srPage(t){
    +'<div class="row" style="margin-top:14px;padding-bottom:18px"><label class="l">Signature:</label>'+inp("")+'<label class="l s">Signature:</label>'+inp("")+'</div>'
    +'</div><div class="ft">Digital Rooms Platform · v'+esc(APPV)+' · ITOC — ICTD, Sulaiman Al Rajhi University · generated '+rpStamp()+'</div></div>';
 }
+function srDefaults(){ var n=new Date(); function f(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+  return {from:f(new Date(n.getFullYear(),n.getMonth(),1)), to:f(n)}; }
+function tkActiveFilters(){ var n=0, d=srDefaults();
+  if((state.tkQ||"").trim()) n++; if(state.tkQMode!=="all") n++; if(state.tkStatus!=="open") n++;
+  if(state.tkTab==="service"){ if(state.srFrom!==d.from||state.srTo!==d.to) n++; if(state.srBasis!=="created") n++; if(state.srStat!=="all") n++; }
+  return n; }
+function tkClearFilters(){ var d=srDefaults();
+  state.tkQ=""; state.tkQMode="all"; state.tkStatus="open"; state.srFrom=d.from; state.srTo=d.to; state.srBasis="created"; state.srStat="all";
+  renderTickets(); }
 function srList(L){
   var f=state.srFrom||"0000", to=state.srTo||"9999";
   return L.filter(function(t){
