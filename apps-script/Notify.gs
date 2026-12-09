@@ -19,6 +19,7 @@ var NOTIFY = {
   team:         ['av@sr.edu.sa','m.omar@sr.edu.sa','m.elmahdy@sr.edu.sa'],
   escalate:     ['nabounar@sr.edu.sa','m.elmahdy@sr.edu.sa'],
   escalateInfo: ['av@sr.edu.sa'],
+  manualRemind: ['av@sr.edu.sa'],   // v7.4: «📧 تذكير» button on every ticket
   remindHours: 24, escalateHours: 48, signRemindHours: 24
 };
 var NOTIFY_APP_URL = 'https://script.google.com/a/macros/sr.edu.sa/s/AKfycbwX4dYFJ_YQsXZY3cUBxLfwy2mbsFb0acLl6GejTYnMjNOKNwrPzmMuE6N1O1YS1ngT/exec';
@@ -116,4 +117,23 @@ function setupTicketNotifications(){
   ScriptApp.newTrigger('ticketNotifyCron').timeBased().everyHours(1).create();
   MailApp.getRemainingDailyQuota();
   return 'OK — hourly trigger created; daily e-mail quota left: '+MailApp.getRemainingDailyQuota();
+}
+
+/** v7.4: manual reminder to NOTIFY.manualRemind from the ticket's «📧 تذكير» button; counts how many times it was sent. */
+function remindTicketSvc(id){
+  var email=currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  if(!can_(email,'edit')) return { ok:false, error:'forbidden' };
+  var lock=LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var t=readTickets_().filter(function(x){ return x.TicketID===id; })[0]; if(!t) return { ok:false, error:'notfound' };
+    var f=ntFlags_(t), n=(Number(f.manualCount)||0)+1, age=Math.floor(ntHoursSince_(t.CreatedAt));
+    var ok=ntMail_(NOTIFY.manualRemind, '['+t.TicketID+'] تذكير رقم '+n+' · Reminder #'+n+' — '+t.Title,
+      'تذكير رقم '+n+' بالبلاغ', 'Reminder #'+n+' about this ticket', '#9a3412', t,
+      'أرسل <b>'+ntEsc_(email)+'</b> هذا التذكير. مضى على فتح البلاغ <b>'+age+' ساعة</b>'+(tkClosed_(t.Status)?'، وهو بحالة «تم الإصلاح» بانتظار التوقيع.':'، ولم يُصلح بعد.'),
+      'Sent by '+ntEsc_(email)+' — open for '+age+' hours.');
+    if(!ok) return { ok:false, error:'mail' };
+    f.manualCount=n; f.manualLast=nowStr_(); f.manualBy=email; t.Notified=JSON.stringify(f);
+    hist_(t,email,'تذكير بالبريد رقم '+n+' إلى '+NOTIFY.manualRemind.join('، '),''); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
+  } finally { lock.releaseLock(); }
+  var res=listTicketsSvc(); res.reminded=id; return res;
 }
