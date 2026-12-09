@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '7.2';
+var APP_VERSION = '7.3';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -357,7 +357,7 @@ function seedRooms(){
 // ============================================================
 var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
                    'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
-                   'ClosedAt','ClosedBy','Resolution','History','Signatures'];
+                   'ClosedAt','ClosedBy','Resolution','History','Signatures','Notified'];
 var TICKET_STATUS = ['جديد','قيد المعالجة','تحت الاختبار','معلّق','تم الإصلاح'];
 var TICKET_DONE = 'تم الإصلاح';
 function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
@@ -407,6 +407,7 @@ function writeTicket_(t){
   var row = head.map(function(c){ return t[c] !== undefined ? t[c] : ''; });
   // v6.2: write as plain text so the Sheet never converts "2026-12-07 10:00:00" into a Date again
   var at = t._row || (sh.getLastRow() + 1);
+  t._row = at;
   sh.getRange(at,1,1,head.length).setNumberFormat('@').setValues([row.map(function(x){ return x==null ? '' : String(x); })]);
 }
 function pubTicket_(t){ var o = {}; TICKET_COLS.forEach(function(c){ o[c]=t[c]; }); return o; }
@@ -447,6 +448,7 @@ function createTicketSvc(d){
     writeTicket_(t);
   } finally { lock.releaseLock(); }
   logAccess_(email, 'TicketCreate:' + t.TicketID);
+  try { ntOnCreated_(t); if(t.Notified) writeTicket_(t); } catch(e) {}
   var res = listTicketsSvc(); res.created = t.TicketID; return res;
 }
 // action: status | assign | note | close | reopen
@@ -475,7 +477,9 @@ function updateTicketSvc(id, action, value, note){
     if(!tkClosed_(t.Status)) return { ok:false, error:'status' };
     t.Status = 'قيد المعالجة'; t.ClosedAt = ''; t.ClosedBy = ''; hist_(t, email, 'إعادة فتح', note || value);
   } else return { ok:false, error:'action' };
-  t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
+  t.UpdatedAt = nowStr_(); t.UpdatedBy = email;
+  if(action === 'close'){ try { ntOnFixed_(t); } catch(e) {} }
+  writeTicket_(t);
   logAccess_(email, 'Ticket:' + id + ':' + action);
   return listTicketsSvc();
 }
