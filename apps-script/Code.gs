@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '7.5';
+var APP_VERSION = '7.6';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -357,7 +357,10 @@ function seedRooms(){
 // ============================================================
 var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
                    'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
-                   'ClosedAt','ClosedBy','Resolution','History','Signatures','Notified'];
+                   'ClosedAt','ClosedBy','Resolution','History','Signatures','Notified','Kind'];
+/* v7.6: Kind = 'ticket' (default, T-####) or 'task' (M-####). Tasks share this engine: assign → follow up → done. */
+function tkIsTask_(t){ return String(t.Kind||'')==='task'; }
+function tkAssignee_(t){ return String(t.AssignedTo||'').toLowerCase(); }
 var TICKET_STATUS = ['جديد','قيد المعالجة','تحت الاختبار','معلّق','تم الإصلاح'];
 var TICKET_DONE = 'تم الإصلاح';
 function tkClosed_(s){ return s === TICKET_DONE || s === 'مغلق'; }   // «مغلق» = tickets saved before v4.7
@@ -423,32 +426,40 @@ function listTicketsSvc(){
   try { tkDateRepair_(); } catch(e) {}
   try { tkDefaultAssignMigrate_(); } catch(e) {}
   var all = can_(email,'edit'), seeAll = all || sgIsFixedSigner_(email);   // fixed report signers see every ticket (read-only)
-  var list = readTickets_().filter(function(t){ return seeAll || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
+  var list = readTickets_().filter(function(t){
+      if(tkIsTask_(t)) return all || t.Reporter.toLowerCase() === email || tkAssignee_(t) === email;   // tasks: team, creator, assignee
+      return seeAll || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
   return { ok:true, tickets:list, manage:all, me:email, signers:sgFixed_() };
 }
 function createTicketSvc(d){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
   d = d || {};
   var title = String(d.Title||'').trim().slice(0,150), desc = String(d.Description||'').trim().slice(0,3000);
-  if(!d.RoomID || !title) return { ok:false, error:'required' };
-  var room = listRooms_().filter(function(r){ return r.RoomID === d.RoomID; })[0];
-  if(!room) return { ok:false, error:'room' };
+  var isTask = d.Kind === 'task';
+  if(isTask && !can_(email,'edit')) return { ok:false, error:'forbidden' };
+  if((!isTask && !d.RoomID) || !title) return { ok:false, error:'required' };
+  var room = d.RoomID ? listRooms_().filter(function(r){ return r.RoomID === d.RoomID; })[0] : null;
+  if(d.RoomID && !room) return { ok:false, error:'room' };
+  room = room || { RoomID:'', RoomName:'', Building:'' };
+  var asg = String(d.AssignedTo||'').trim().toLowerCase();
+  if(isTask){ if(!asg) asg = TICKET_DEFAULT_ASSIGNEE; if(asg.split('@')[1] !== ALLOWED_DOMAIN) return { ok:false, error:'domain' }; }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var max = 0; readTickets_().forEach(function(t){ var m=/(\d+)$/.exec(t.TicketID); if(m) max=Math.max(max,parseInt(m[1],10)); });
+    var pre = isTask ? 'M-' : 'T-', max = 0;
+    readTickets_().forEach(function(t){ if(t.TicketID.indexOf(pre)!==0) return; var m=/(\d+)$/.exec(t.TicketID); if(m) max=Math.max(max,parseInt(m[1],10)); });
     var now = nowStr_();
-    var t = { TicketID:'T-'+('0000'+(max+1)).slice(-4), CreatedAt:now, Reporter:email,
+    var t = { TicketID:pre+('0000'+(max+1)).slice(-4), CreatedAt:now, Reporter:email, Kind:isTask?'task':'ticket',
       RoomID:room.RoomID, RoomName:room.RoomName, Building:room.Building,
       DeviceID:String(d.DeviceID||'').slice(0,40), DeviceName:String(d.DeviceName||'').slice(0,120),
       Category:String(d.Category||'أخرى').slice(0,60), Priority: TICKET_PRIO.indexOf(d.Priority)>=0 ? d.Priority : 'متوسط',
-      Title:title, Description:desc, Status:'جديد', AssignedTo:TICKET_DEFAULT_ASSIGNEE, UpdatedAt:now, UpdatedBy:email,
+      Title:title, Description:desc, Status:'جديد', AssignedTo:isTask?asg:TICKET_DEFAULT_ASSIGNEE, UpdatedAt:now, UpdatedBy:email,
       ClosedAt:'', ClosedBy:'', Resolution:'', History:'[]' };
     hist_(t, email, 'إنشاء', title);
-    hist_(t, 'system', 'إسناد تلقائي إلى '+TICKET_DEFAULT_ASSIGNEE, '');
+    if(isTask) hist_(t, email, 'إسناد إلى '+asg, ''); else hist_(t, 'system', 'إسناد تلقائي إلى '+TICKET_DEFAULT_ASSIGNEE, '');
     writeTicket_(t);
   } finally { lock.releaseLock(); }
-  logAccess_(email, 'TicketCreate:' + t.TicketID);
-  try { ntOnCreated_(t); if(t.Notified) writeTicket_(t); } catch(e) {}
+  logAccess_(email, (isTask?'TaskCreate:':'TicketCreate:') + t.TicketID);
+  try { if(isTask) ntOnTaskAssigned_(t, email); else ntOnCreated_(t); if(t.Notified) writeTicket_(t); } catch(e) {}
   var res = listTicketsSvc(); res.created = t.TicketID; return res;
 }
 // action: status | assign | note | close | reopen
@@ -457,7 +468,9 @@ function updateTicketSvc(id, action, value, note){
   var t = readTickets_().filter(function(x){ return x.TicketID === id; })[0];
   if(!t) return { ok:false, error:'notfound' };
   var manage = can_(email,'edit'), own = t.Reporter.toLowerCase() === email;
+  if(tkIsTask_(t) && tkAssignee_(t) === email && action !== 'assign') manage = true;   // the assignee works on the task
   if(!manage && !(own && action === 'note')) return { ok:false, error:'forbidden' };
+  var prevAsg = tkAssignee_(t);
   value = String(value==null?'':value).trim(); note = String(note||'').trim();
   if(action === 'status'){
     if(TICKET_STATUS.indexOf(value) < 0 || tkClosed_(value)) return { ok:false, error:'status' };
@@ -478,7 +491,8 @@ function updateTicketSvc(id, action, value, note){
     t.Status = 'قيد المعالجة'; t.ClosedAt = ''; t.ClosedBy = ''; hist_(t, email, 'إعادة فتح', note || value);
   } else return { ok:false, error:'action' };
   t.UpdatedAt = nowStr_(); t.UpdatedBy = email;
-  if(action === 'close'){ try { ntOnFixed_(t); } catch(e) {} }
+  if(action === 'close' && !tkIsTask_(t)){ try { ntOnFixed_(t); } catch(e) {} }
+  if(action === 'assign' && tkIsTask_(t) && tkAssignee_(t) && tkAssignee_(t) !== prevAsg){ try { ntOnTaskAssigned_(t, email); } catch(e) {} }
   writeTicket_(t);
   logAccess_(email, 'Ticket:' + id + ':' + action);
   return listTicketsSvc();

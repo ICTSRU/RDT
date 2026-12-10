@@ -190,6 +190,7 @@ function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(
     if(!t) throw new Error('البلاغ غير موجود');
     var who=sgSignerOf_(role,t);
     if(sgNorm_(email)!==who) throw new Error('خانة «'+SG_ROLES[role]+'» مخصّصة لتوقيع '+who);
+    if(tkIsTask_(t)) throw new Error('المهام لا تحتاج توقيع تقرير خدمة');
     if(!tkClosed_(t.Status)) throw new Error('يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
     var s=sgSigs_(t); if(s[role]) throw new Error('هذه الخانة موقّعة مسبقًا');
     var r=sgMine_(email,signerId), pic=sgImg_(img), v=sgVerify_(r,tag), h=sgTicketHash_(t);

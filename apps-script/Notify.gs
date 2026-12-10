@@ -46,7 +46,8 @@ function ntTicketUrl_(t){ return NOTIFY_APP_URL+'?ticket='+encodeURIComponent(t.
 function ntMail_(to, subject, titleAr, titleEn, color, t, extraAr, extraEn){
   to=ntUniq_(to); if(!to.length) return false;
   var url=ntTicketUrl_(t);
-  var rows=[['رقم البلاغ · Ticket','<a href="'+url+'" style="color:#3b0f6b;font-weight:bold">'+ntEsc_(t.TicketID)+'</a>'],['القاعة · Room',ntEsc_(t.RoomName+(t.Building?' — '+t.Building:''))],['الجهاز · Device',ntEsc_(t.DeviceName||'—')],
+  var task=tkIsTask_(t);
+  var rows=[[task?'رقم المهمة · Task':'رقم البلاغ · Ticket','<a href="'+url+'" style="color:#3b0f6b;font-weight:bold">'+ntEsc_(t.TicketID)+'</a>'],['القاعة · Room',ntEsc_(t.RoomName+(t.Building?' — '+t.Building:''))],['الجهاز · Device',ntEsc_(t.DeviceName||'—')],
     ['نوع المشكلة · Type',ntEsc_(t.Category)],['الأولوية · Priority',ntEsc_(t.Priority)],['الحالة · Status',ntEsc_(t.Status)],['المبلّغ · Reported by',ntEsc_(t.Reporter)],
     ['المسند إليه · Assigned to',ntEsc_(t.AssignedTo||'—')],['تاريخ الفتح · Opened',ntEsc_(t.CreatedAt)]];
   if(t.ClosedAt) rows.push(['تاريخ الإصلاح · Fixed',ntEsc_(t.ClosedAt)]);
@@ -71,7 +72,7 @@ function ntMail_(to, subject, titleAr, titleEn, color, t, extraAr, extraEn){
    +rows.map(function(r){ return '<tr><td width="38%" style="padding:6px 8px;border-bottom:1px solid #eee;color:#666;white-space:nowrap" dir="rtl" align="right">'+r[0]+'</td><td style="padding:6px 8px;border-bottom:1px solid #eee;color:#1f1530" align="right">'+r[1]+'</td></tr>'; }).join('')+'</table>'
    // button (table-based so Outlook keeps the colour)
    +'<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:18px auto 6px"><tr><td bgcolor="#3b0f6b" style="background:#3b0f6b;border-radius:8px;padding:11px 24px">'
-   +'<a href="'+url+'" style="'+F+'font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block">فتح البلاغ '+ntEsc_(t.TicketID)+' · Open ticket</a></td></tr></table>'
+   +'<a href="'+url+'" style="'+F+'font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block">'+(task?'فتح المهمة ':'فتح البلاغ ')+ntEsc_(t.TicketID)+(task?' · Open task':' · Open ticket')+'</a></td></tr></table>'
    +'<div style="text-align:center;font-size:11px;color:#888;margin-top:4px" dir="ltr"><a href="'+url+'" style="color:#5b2a86">'+url+'</a></div>'
    +'</td></tr>'
    // footer with ITOC logo
@@ -107,6 +108,7 @@ function ticketNotifyCron(){
   var lock=LockService.getScriptLock(); if(!lock.tryLock(30000)) return;
   try {
     readTickets_().forEach(function(t){
+      if(tkIsTask_(t)) return;   // reminders / escalation are for tickets only
       var f=ntFlags_(t), changed=false, closed=tkClosed_(t.Status), age=ntHoursSince_(t.CreatedAt);
       if(!closed && age>=NOTIFY.remindHours && !f.remind24){
         if(ntMail_(NOTIFY.team, '['+t.TicketID+'] تذكير — بلاغ مفتوح منذ '+Math.floor(age)+' ساعة · Reminder — open ticket',
@@ -150,18 +152,28 @@ function setupTicketNotifications(){
 /** v7.4: manual reminder to NOTIFY.manualRemind from the ticket's «📧 تذكير» button; counts how many times it was sent. */
 function remindTicketSvc(id){
   var email=currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
-  if(!can_(email,'edit')) return { ok:false, error:'forbidden' };
+  var role=roleOf_(email);
+  if(!(role==='editor' || role==='admin')) return { ok:false, error:'forbidden' };   // v7.6: technicians cannot send reminders
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===id; })[0]; if(!t) return { ok:false, error:'notfound' };
+    var to=tkIsTask_(t) ? [tkAssignee_(t)] : NOTIFY.manualRemind;
     var f=ntFlags_(t), n=(Number(f.manualCount)||0)+1, age=Math.floor(ntHoursSince_(t.CreatedAt));
-    var ok=ntMail_(NOTIFY.manualRemind, '['+t.TicketID+'] تذكير رقم '+n+' · Reminder #'+n+' — '+t.Title,
+    var ok=ntMail_(to, '['+t.TicketID+'] تذكير رقم '+n+' · Reminder #'+n+' — '+t.Title,
       'تذكير رقم '+n+' بالبلاغ', 'Reminder #'+n+' about this ticket', '#9a3412', t,
       'أرسل <b>'+ntEsc_(email)+'</b> هذا التذكير. مضى على فتح البلاغ <b>'+age+' ساعة</b>'+(tkClosed_(t.Status)?'، وهو بحالة «تم الإصلاح» بانتظار التوقيع.':'، ولم يُصلح بعد.'),
       'Sent by '+ntEsc_(email)+' — open for '+age+' hours.');
     if(!ok) return { ok:false, error:'mail' };
     f.manualCount=n; f.manualLast=nowStr_(); f.manualBy=email; t.Notified=JSON.stringify(f);
-    hist_(t,email,'تذكير بالبريد رقم '+n+' إلى '+NOTIFY.manualRemind.join('، '),''); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
+    hist_(t,email,'تذكير بالبريد رقم '+n+' إلى '+to.join('، '),''); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
   } finally { lock.releaseLock(); }
   var res=listTicketsSvc(); res.reminded=id; return res;
+}
+
+/** v7.6: a task was created or (re)assigned → the assignee and the creator are told. */
+function ntOnTaskAssigned_(t, by){
+  if(ntMail_([tkAssignee_(t), t.Reporter], '['+t.TicketID+'] مهمة مسندة إليك · Task assigned — '+t.Title,
+      'تم إسناد مهمة', 'A task has been assigned', '#1d4ed8', t,
+      'أسند <b>'+ntEsc_(by)+'</b> هذه المهمة إلى <b>'+ntEsc_(tkAssignee_(t))+'</b>. تابعها من صفحة «المهام» حتى الانتهاء.',
+      'Assigned by '+ntEsc_(by)+'. Follow it up in the Tasks page until it is done.')) ntMark_(t,'assigned');
 }
