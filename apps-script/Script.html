@@ -64,7 +64,7 @@ applyTheme();
 (function(){
 "use strict";
 var LOGO_BASE = "https://ictsru.github.io/RDT/assets/logos/";
-var APPV = "8.2";
+var APPV = "8.3";
 var ITOC_HUB  = "https://ictsru.github.io/ITOC/#forms";
 var CATEGORIES = ["قاعات المحاضرات","قاعات الاختبار","القاعات الدراسية","الفصول الدراسية","قاعات الاجتماعات","أخرى"];
 var state = { kpi:"", creds:{}, rooms:[], cat:"الكل", isAdmin:false, role:"viewer", perms:{edit:false,creds:false,users:false}, email:"", photos:[], devices:[], view:"console", building:"", floor:"" };
@@ -1216,12 +1216,12 @@ function openTransfer(id){
     act='<div class="section-title">إجراءات</div><div class="tkact">'
       +'<div class="field"><label>الحالة</label><select id="trSt"><option'+(t.Status==="جديد"?' selected':'')+'>جديد</option><option'+(t.Status==="قيد التنفيذ"?' selected':'')+'>قيد التنفيذ</option></select></div>'
       +'<div class="field"><label>إسناد التنفيذ إلى</label><input id="trAs" dir="ltr" list="tkAsgList" value="'+esc(t.AssignedTo)+'" placeholder="name@sr.edu.sa"></div></div>'
-      +'<div class="form-actions"><button type="button" class="btn btn-primary" data-ta="update">💾 تحديث وحفظ</button></div>'
+      // v8.3: the note box sits before «تحديث وحفظ» — one press saves status, assignee and note together
       +'<div class="field full"><label>ملاحظة</label><textarea id="trNote" placeholder="ملاحظة على التنفيذ…"></textarea></div>'
-      +'<div class="form-actions"><button type="button" class="btn btn-ghost" data-ta="note">إضافة ملاحظة</button><button type="button" class="btn btn-ghost" data-ta="cancel">إلغاء الطلب</button>'
+      +'<div class="form-actions"><button type="button" class="btn btn-primary" data-ta="update">💾 تحديث وحفظ</button><button type="button" class="btn btn-ghost" data-ta="cancel">إلغاء الطلب</button>'
       +'<button type="button" class="btn tk-close" data-ta="complete">✓ تم النقل — تحديث القاعتين</button></div>';
   } else if(state.trManage){
-    act='<div class="field full"><label>ملاحظة</label><textarea id="trNote"></textarea></div><div class="form-actions"><button type="button" class="btn btn-ghost" data-ta="note">إضافة ملاحظة</button></div>';
+    act='<div class="field full"><label>ملاحظة</label><textarea id="trNote"></textarea></div><div class="form-actions"><button type="button" class="btn btn-primary" data-ta="note">💾 تحديث وحفظ</button></div>';
   }
   var hist='<div class="section-title">سجل المتابعة ('+h.length+')</div><ol class="tkhist">'+h.slice().reverse().map(function(x){
     return '<li><div><b>'+esc(x.act)+'</b> <span class="muted" dir="ltr">'+esc(x.at)+' · '+esc(x.by)+'</span></div>'+(x.text?'<div>'+esc(x.text)+'</div>':'')+'</li>'; }).join("")+'</ol>';
@@ -1231,13 +1231,15 @@ function openTransfer(id){
     var a=b.dataset.ta, note=($("#trNote")&&$("#trNote").value||"").trim(), calls=[];
     if(a==="update"){ var st=$("#trSt").value, as=$("#trAs").value.trim().toLowerCase();
       if(as!==(t.AssignedTo||"").toLowerCase()) calls.push(["assign",as]); if(st!==t.Status) calls.push(["status",st]);
-      if(!calls.length) return toast("لا توجد تغييرات للحفظ"); }
+      if(note) calls.push(["note",note]);
+      if(!calls.length) return toast("لا توجد تغييرات للحفظ — اكتب ملاحظة أو غيّر الحالة أو الإسناد"); }
     else if(a==="note"){ if(!note) return toast("اكتب الملاحظة أولاً"); calls.push(["note",note]); }
     else if(a==="cancel"){ if(!confirm("إلغاء طلب النقل "+t.TransferID+"؟")) return; calls.push(["cancel",note]); }
     else if(a==="complete"){ if(!confirm("تأكيد نقل "+ds.length+" جهاز من «"+t.FromRoomName+"» إلى «"+t.ToRoomName+"»؟ سيتم تحديث محتويات القاعتين فوراً.")) return; calls.push(["complete",note]); }
+    var onlyNote=calls.length===1&&calls[0][0]==="note";
     b.disabled=true; var p=Promise.resolve(null);
     calls.forEach(function(c){ p=p.then(function(prev){ if(prev&&!prev.ok) return prev; return run("updateTransferSvc",t.TransferID,c[0],c[1]); }); });
-    p.then(function(r){ b.disabled=false; if(!trApply(r)) return; toast(a==="complete"?"تم النقل وتحديث القاعتين":"تم الحفظ"); openTransfer(t.TransferID); })
+    p.then(function(r){ b.disabled=false; if(!trApply(r)) return; toast(a==="complete"?"تم النقل وتحديث القاعتين":onlyNote?"تم حفظ الملاحظة":"تم الحفظ"); openTransfer(t.TransferID); })
      .catch(function(){ b.disabled=false; toast("تعذّر الحفظ"); });
   }; });
   openModal("trModal");

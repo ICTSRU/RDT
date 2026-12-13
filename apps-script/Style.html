@@ -623,4 +623,8 @@ html[data-theme="dark"] :is(.brandbar,.appfooter .itoc img,.gate .top .itoc,.sgp
 html[data-theme="dark"] .brandbar{border-bottom-color:#4b3a6b}
 /* v8.2: 7 headline cards on one row */
 @media (min-width:1000px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}}
+/* v8.3: outline buttons inside white modal bodies were white-on-white (e.g. «إلغاء الطلب») */
+.modal .mbody .btn-ghost,.modal .form-actions .btn-ghost{color:var(--purple,#4b2a7b);border-color:#c4b5fd;background:#fff}
+.modal .form-actions .btn-ghost:hover{background:#f5f3ff}
+html[data-theme="dark"] .modal .form-actions .btn-ghost{color:#e9d5ff;border-color:#6d28d9;background:transparent}
 </style>
