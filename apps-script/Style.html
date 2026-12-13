@@ -562,6 +562,12 @@ html[data-theme="dark"] .task-page .floortabs{background:#16244a !important}
 html[data-theme="dark"] .tk-page.tr-page{background:linear-gradient(160deg,#0b2420,#08201c) !important;border-color:#0f766e}
 html[data-theme="dark"] .tr-page .floortabs{background:#0d3330 !important}
 html[data-theme="dark"] :is(.trdevs,.trdev){background:#1e1729 !important}
+/* v7.7 compact KPI tiles on Tickets / Tasks / Transfers — one row */
+.tk-page .rp-tiles{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:12px}
+.tk-page .rp-tile{padding:8px 10px;border-radius:10px}
+.tk-page .rp-tile .l{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-page .rp-tile .v{font-size:19px;line-height:1.2}
+@media (min-width:1000px){ .tk-page .rp-tiles{grid-template-columns:repeat(8,minmax(0,1fr))} .tr-page .rp-tiles{grid-template-columns:repeat(6,minmax(0,1fr))} }
 /* ===== v6.6 · English (LTR) ===== */
 html.lang-en body{direction:ltr;font-family:"Cairo","Segoe UI",Arial,sans-serif}
 html.lang-en .row label.l, html.lang-en .field label{text-align:left}
