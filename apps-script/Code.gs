@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '8.4';
+var APP_VERSION = '8.5';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -427,7 +427,7 @@ function listTicketsSvc(){
   try { tkDefaultAssignMigrate_(); } catch(e) {}
   var all = can_(email,'edit'), seeAll = all || sgIsFixedSigner_(email);   // fixed report signers see every ticket (read-only)
   var list = readTickets_().filter(function(t){
-      if(tkIsTask_(t)) return all || t.Reporter.toLowerCase() === email || tkAssignee_(t) === email;   // tasks: team, creator, assignee
+      if(tkIsTask_(t)) return seeAll || t.Reporter.toLowerCase() === email || tkAssignee_(t) === email;   // tasks: team, report signers, creator, assignee
       return seeAll || t.Reporter.toLowerCase() === email; }).map(pubTicket_).map(sgDecorate_);
   return { ok:true, tickets:list, manage:all, me:email, signers:sgFixed_() };
 }
@@ -491,7 +491,8 @@ function updateTicketSvc(id, action, value, note){
     t.Status = 'قيد المعالجة'; t.ClosedAt = ''; t.ClosedBy = ''; hist_(t, email, 'إعادة فتح', note || value);
   } else return { ok:false, error:'action' };
   t.UpdatedAt = nowStr_(); t.UpdatedBy = email;
-  if(action === 'close' && !tkIsTask_(t)){ try { ntOnFixed_(t); } catch(e) {} }
+  if(action === 'close'){ try { if(tkIsTask_(t)) ntOnTaskDone_(t); else ntOnFixed_(t); } catch(e) {} }   // v8.5: tasks → Task Report signature request
+  if(action === 'reopen' && tkIsTask_(t)){ try { var nf=JSON.parse(t.Notified||'{}'); delete nf.taskDone; delete nf.signRemindN; delete nf.signRemindAt; t.Notified=JSON.stringify(nf); } catch(e) {} }
   if(action === 'assign' && tkIsTask_(t) && tkAssignee_(t) && tkAssignee_(t) !== prevAsg){ try { ntOnTaskAssigned_(t, email); } catch(e) {} }
   writeTicket_(t);
   logAccess_(email, 'Ticket:' + id + ':' + action);

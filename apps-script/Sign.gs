@@ -41,7 +41,13 @@ function sgFixed_(){
   try { var s=JSON.parse(sgProp_('RDT_SIGNERS')||'{}'); Object.keys(m).forEach(function(k){ if(s[k]) m[k]=s[k]; }); } catch(e){}
   return m;
 }
-function sgSignerOf_(role,t){ var v=sgFixed_()[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
+/* v8.5: Task Report signature slots. Executed By = the task's assignee, Task Owner = its creator;
+   the DSSC and Operation managers are the same fixed signers as the Service Report. */
+var SG_TASK_ROLES = { exec:'Executed By (Assigned To)', owner:'Task Owner (Created By)', dssc:'SRU DSSC Manager', ops:'SRU Operation Manager' };
+function sgRolesFor_(t){ return tkIsTask_(t) ? SG_TASK_ROLES : SG_ROLES; }
+function sgSignerOf_(role,t){
+  if(tkIsTask_(t)){ if(role==='exec') return sgNorm_(tkAssignee_(t)); if(role==='owner') return sgNorm_(t.Reporter); }
+  var v=sgFixed_()[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
 function sgIsFixedSigner_(email){ email=sgNorm_(email); var m=sgFixed_(); return Object.keys(m).some(function(k){ return m[k]!=='reporter' && sgNorm_(m[k])===email; }); }
 /** Admin Panel: read / change who signs each slot. A value is 'reporter' or an @sr.edu.sa e-mail. */
 function getSignersSvc(){ return sgWrap_(function(){
@@ -179,19 +185,20 @@ function sgDecorate_(t){
   t.Signatures=JSON.stringify(s); return t;
 }
 function sgVaultName_(id,role){ return String(id).replace(/[^A-Za-z0-9-]/g,'')+'_'+role+'.json'; }
-function sgCanSee_(email,t){ return can_(email,'edit') || sgIsFixedSigner_(email) || sgNorm_(t.Reporter)===sgNorm_(email); }
+function sgCanSee_(email,t){ return can_(email,'edit') || sgIsFixedSigner_(email) || sgNorm_(t.Reporter)===sgNorm_(email) || (tkIsTask_(t) && sgNorm_(tkAssignee_(t))===sgNorm_(email)); }
 
 function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(){
   var email=sgUser_();
-  if(!SG_ROLES[role]) throw new Error('خانة توقيع غير معروفة');
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
     if(!t) throw new Error('البلاغ غير موجود');
+    var R=sgRolesFor_(t), task=tkIsTask_(t);
+    if(!R[role]) throw new Error('خانة توقيع غير معروفة');
     var who=sgSignerOf_(role,t);
-    if(sgNorm_(email)!==who) throw new Error('خانة «'+SG_ROLES[role]+'» مخصّصة لتوقيع '+who);
-    if(tkIsTask_(t)) throw new Error('المهام لا تحتاج توقيع تقرير خدمة');
-    if(!tkClosed_(t.Status)) throw new Error('يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
+    if(!who) throw new Error('لا يوجد موقّع محدد لخانة «'+R[role]+'»');
+    if(sgNorm_(email)!==who) throw new Error('خانة «'+R[role]+'» مخصّصة لتوقيع '+who);
+    if(!tkClosed_(t.Status)) throw new Error(task?'يُوقَّع تقرير المهمة بعد «تم الإنجاز» فقط':'يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
     var s=sgSigs_(t); if(s[role]) throw new Error('هذه الخانة موقّعة مسبقًا');
     var r=sgMine_(email,signerId), pic=sgImg_(img), v=sgVerify_(r,tag), h=sgTicketHash_(t);
     sgLog_(email,{action:'sign',ticket:ticketId,role:role,signerId:r.id,signerName:r.name,docHash:h,result:v.ok?'success':(v.locked?'locked':'failed')});
@@ -202,7 +209,7 @@ function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(
       f.createFile(n,JSON.stringify({signerId:r.id,img:pic,at:new Date().toISOString()}),MimeType.PLAIN_TEXT);
     }
     t.Signatures=JSON.stringify(s);
-    hist_(t,email,'توقيع إلكتروني — '+SG_ROLES[role],r.name+(r.position?' · '+r.position:''));
+    hist_(t,email,'توقيع إلكتروني — '+R[role],r.name+(r.position?' · '+r.position:''));
     t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
   } finally { lock.releaseLock(); }
   logAccess_(email,'TicketSign:'+ticketId+':'+role);
@@ -212,11 +219,11 @@ function unsignTicketSvc(ticketId,role){ return sgWrap_(function(){
   var email=sgUser_(), lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0]; if(!t) throw new Error('البلاغ غير موجود');
-    var s=sgSigs_(t), a=s[role]; if(!a) throw new Error('هذه الخانة غير موقّعة');
+    var s=sgSigs_(t), a=s[role], R=sgRolesFor_(t); if(!a) throw new Error('هذه الخانة غير موقّعة');
     if(sgNorm_(a.by)!==sgNorm_(email) && !can_(email,'users')) throw new Error('يلغي التوقيعَ صاحبُه أو المدير فقط');
     delete s[role]; t.Signatures=JSON.stringify(s);
     var it=sgImgFolder_().getFilesByName(sgVaultName_(ticketId,a.vk||role)); while(it.hasNext()) it.next().setTrashed(true);
-    hist_(t,email,'إلغاء توقيع — '+SG_ROLES[role],a.name); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
+    hist_(t,email,'إلغاء توقيع — '+R[role],a.name); t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
     sgLog_(email,{action:'unsign',ticket:ticketId,role:role,signerId:a.signerId,signerName:a.name,docHash:a.docHash,result:'success'});
   } finally { lock.releaseLock(); }
   return listTicketsSvc();
