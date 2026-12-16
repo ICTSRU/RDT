@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '8.6';
+var APP_VERSION = '8.7';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -357,7 +357,7 @@ function seedRooms(){
 // ============================================================
 var TICKET_COLS = ['TicketID','CreatedAt','Reporter','RoomID','RoomName','Building','DeviceID','DeviceName',
                    'Category','Priority','Title','Description','Status','AssignedTo','UpdatedAt','UpdatedBy',
-                   'ClosedAt','ClosedBy','Resolution','History','Signatures','Notified','Kind'];
+                   'ClosedAt','ClosedBy','Resolution','History','Signatures','Notified','Kind','Attachments'];
 /* v7.6: Kind = 'ticket' (default, T-####) or 'task' (M-####). Tasks share this engine: assign → follow up → done. */
 function tkIsTask_(t){ return String(t.Kind||'')==='task'; }
 function tkAssignee_(t){ return String(t.AssignedTo||'').toLowerCase(); }
@@ -497,4 +497,50 @@ function updateTicketSvc(id, action, value, note){
   writeTicket_(t);
   logAccess_(email, 'Ticket:' + id + ':' + action);
   return listTicketsSvc();
+}
+
+/* ---------- v8.7 · Ticket / task attachments (photos and videos) ----------
+   Files go to a private Drive folder «Digital Rooms Platform — Ticket attachments», shared with SRU accounts only (view).
+   Attachments = JSON [{id,name,mime,size,by,at}]. Anyone who can see the ticket may add; the uploader or an admin may delete. */
+var TK_ATT_MAX_BYTES = 25 * 1024 * 1024, TK_ATT_MAX_FILES = 15;
+function tkAttFolder_(){ return sgFolder_('RDT_TK_ATT_FOLDER_ID','Digital Rooms Platform — Ticket attachments'); }
+function tkAtts_(t){ try { var a=JSON.parse(t.Attachments||'[]'); return Array.isArray(a)?a:[]; } catch(e){ return []; } }
+function tkAttCanSee_(email,t){ return sgCanSee_(email,t); }
+function uploadTicketAttachmentSvc(ticketId, filename, mimeType, dataBase64){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  mimeType = String(mimeType||'');
+  if(!/^(image|video)\//.test(mimeType)) return { ok:false, error:'attType' };
+  var bytes = Utilities.base64Decode(String(dataBase64||''));
+  if(!bytes.length) return { ok:false, error:'attEmpty' };
+  if(bytes.length > TK_ATT_MAX_BYTES) return { ok:false, error:'attSize' };
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var t = readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
+    if(!t) return { ok:false, error:'notfound' };
+    if(!tkAttCanSee_(email,t)) return { ok:false, error:'forbidden' };
+    var list = tkAtts_(t); if(list.length >= TK_ATT_MAX_FILES) return { ok:false, error:'attMany' };
+    var name = String(filename||'file').replace(/[\\/:*?"<>|]+/g,'_').slice(0,120);
+    var file = tkAttFolder_().createFile(Utilities.newBlob(bytes, mimeType, ticketId+'_'+name));
+    try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    list.push({ id:file.getId(), name:name, mime:mimeType, size:bytes.length, by:email, at:nowStr_() });
+    t.Attachments = JSON.stringify(list);
+    hist_(t, email, 'إرفاق '+(/^video/.test(mimeType)?'فيديو':'صورة'), name);
+    t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
+    return { ok:true, ticketId:ticketId, attachments:list };
+  } finally { lock.releaseLock(); }
+}
+function deleteTicketAttachmentSvc(ticketId, fileId){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var t = readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
+    if(!t) return { ok:false, error:'notfound' };
+    var list = tkAtts_(t), a = list.filter(function(x){ return x.id===fileId; })[0];
+    if(!a) return { ok:false, error:'notfound' };
+    if(String(a.by).toLowerCase()!==email && !can_(email,'users')) return { ok:false, error:'forbidden' };
+    try { DriveApp.getFileById(fileId).setTrashed(true); } catch(e) {}
+    t.Attachments = JSON.stringify(list.filter(function(x){ return x.id!==fileId; }));
+    hist_(t, email, 'حذف مرفق', a.name); t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
+    return { ok:true, ticketId:ticketId, attachments:tkAtts_(t) };
+  } finally { lock.releaseLock(); }
 }

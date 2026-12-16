@@ -125,7 +125,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v8.6</span>
+    <span class="vbadge">Digital Rooms Platform · v8.7</span>
   </div>
 </footer>
 
@@ -234,6 +234,10 @@
             <select id="tkPrio"><option>متوسط</option><option>عاجل</option><option>عالي</option><option>منخفض</option></select></div>
           <div class="field full"><label>عنوان البلاغ *</label><input id="tkTitle" maxlength="150" required placeholder="مثال: البروجكتر لا يعرض الصورة"></div>
           <div class="field full"><label>التفاصيل</label><textarea id="tkDesc" maxlength="3000" placeholder="صف المشكلة ومتى بدأت…"></textarea></div>
+          <div class="field full"><label>📎 صور / فيديو (اختياري)</label>
+            <label class="attpick"><input type="file" id="tkFiles" accept="image/*,video/*" multiple hidden><span>➕ اختر صوراً أو فيديو</span></label>
+            <div id="tkFileList" class="attlist"></div>
+            <small class="muted">حتى 25 ميجابايت للملف · 10 ملفات · الصور تُصغَّر تلقائياً قبل الرفع</small></div>
         </div>
         <div class="form-actions"><button type="submit" class="btn btn-primary" id="tkSubmit">إرسال البلاغ</button></div>
       </form>
