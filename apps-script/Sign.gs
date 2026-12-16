@@ -187,7 +187,8 @@ function sgDecorate_(t){
 function sgVaultName_(id,role){ return String(id).replace(/[^A-Za-z0-9-]/g,'')+'_'+role+'.json'; }
 function sgCanSee_(email,t){ return can_(email,'edit') || sgIsFixedSigner_(email) || sgNorm_(t.Reporter)===sgNorm_(email) || (tkIsTask_(t) && sgNorm_(tkAssignee_(t))===sgNorm_(email)); }
 
-function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(){
+function signTicketSvc(ticketId,role,signerId,tag,img,note){ return sgWrap_(function(){
+  note=String(note||'').replace(/\s+/g,' ').trim().slice(0,300);   // v9.3: optional «ملاحظة عند التوقيع»
   var email=sgUser_();
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -204,12 +205,13 @@ function signTicketSvc(ticketId,role,signerId,tag,img){ return sgWrap_(function(
     sgLog_(email,{action:'sign',ticket:ticketId,role:role,signerId:r.id,signerName:r.name,docHash:h,result:v.ok?'success':(v.locked?'locked':'failed')});
     if(!v.ok) return v;
     s[role]={ signerId:r.id, name:r.name, position:r.position, by:sgNorm_(email), at:nowStr_(), docHash:h };
+    if(note) s[role].note=note;
     if(pic){
       var f=sgImgFolder_(), n=sgVaultName_(ticketId,role), it=f.getFilesByName(n); while(it.hasNext()) it.next().setTrashed(true);
       f.createFile(n,JSON.stringify({signerId:r.id,img:pic,at:new Date().toISOString()}),MimeType.PLAIN_TEXT);
     }
     t.Signatures=JSON.stringify(s);
-    hist_(t,email,'توقيع إلكتروني — '+R[role],r.name+(r.position?' · '+r.position:''));
+    hist_(t,email,'توقيع إلكتروني — '+R[role],r.name+(r.position?' · '+r.position:'')+(note?' — ملاحظة: '+note:''));
     t.UpdatedAt=nowStr_(); t.UpdatedBy=email; writeTicket_(t);
   } finally { lock.releaseLock(); }
   logAccess_(email,'TicketSign:'+ticketId+':'+role);

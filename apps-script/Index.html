@@ -130,7 +130,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v9.2</span>
+    <span class="vbadge">Digital Rooms Platform · v9.3</span>
   </div>
 </footer>
 
@@ -268,6 +268,9 @@
         <div class="field full hidden" id="pinSigWrap"><label for="pinSig">التوقيع</label><select id="pinSig"></select></div>
         <div class="field full"><label for="pinInput">الرقم السري</label>
           <div class="pinrow"><input id="pinInput" type="password" autocomplete="off" required><button type="button" class="btn btn-ghost" id="pinEye" aria-label="إظهار الرقم السري">👁</button></div></div>
+        <div class="field full hidden" id="pinNoteWrap"><label for="pinNote">📝 ملاحظة عند التوقيع (اختياري)</label>
+          <textarea id="pinNote" maxlength="300" dir="rtl" rows="2" placeholder="مثال: تم الاستلام والتشغيل بحالة جيدة · أو أي تحفظ على التقرير"></textarea>
+          <small class="muted">تظهر أسفل توقيعك في التقرير وفي سجل المتابعة</small></div>
         <div class="form-actions"><button type="button" class="btn btn-ghost" data-close="pinModal">إلغاء</button><button type="submit" class="btn btn-primary">تأكيد</button></div>
       </form>
     </div>
