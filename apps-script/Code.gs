@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '9.1';
+var APP_VERSION = '9.2';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -476,6 +476,8 @@ function updateTicketSvc(id, action, value, note){
   var manage = can_(email,'edit'), own = t.Reporter.toLowerCase() === email;
   if(tkIsTask_(t) && tkAssignee_(t) === email && action !== 'assign') manage = true;   // the assignee works on the task
   if(!manage && !(own && action === 'note')) return { ok:false, error:'forbidden' };
+  // v9.2: once anyone has signed the report the document is locked — remove the signature(s) first to edit
+  if(Object.keys(sgSigs_(t)).length) return { ok:false, error:'signedLocked' };
   var prevAsg = tkAssignee_(t);
   value = String(value==null?'':value).trim(); note = String(note||'').trim();
   if(action === 'status'){
