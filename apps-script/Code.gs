@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '8.8';
+var APP_VERSION = '8.9';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -156,6 +156,12 @@ function getBootstrap(){
   return { ok:true, email:email, role:role, perms:perms, isAdmin:perms.edit, version:APP_VERSION,
            rooms:listRooms_(), migration:migration,
            creds: perms.creds ? credMeta_() : {} };     // user names + "has password" flags only, never passwords
+}
+/** v8.9: «تحديث» button / auto-refresh — rooms only, no access-log line, no migrations. */
+function listRoomsSvc(){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  var role = roleOf_(email), perms = ROLES[role];
+  return { ok:true, role:role, perms:perms, rooms:listRooms_(), creds: perms.creds ? credMeta_() : {} };
 }
 function saveRoomSvc(room){
   var email = currentUser_();

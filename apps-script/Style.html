@@ -666,4 +666,22 @@ html[data-theme="dark"] .attcard a{background:#151225}
 html[data-theme="dark"] .attcard .capt{background:#2a2442;color:#ede9fe}
 html[data-theme="dark"] .attcard .upby{color:#c4b5fd}
 html[data-theme="dark"] .attchip input.cap{background:#151225;border-color:#3b3360;color:#ede9fe}
+/* v8.9: highlighted refresh button + auto-refresh */
+.rfbox{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-inline-start:auto;padding:4px 6px;border-radius:14px}
+.rfbtn{display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:14px;color:#fff;
+  padding:9px 18px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#ea580c);box-shadow:0 0 0 3px rgba(245,158,11,.25),0 6px 16px rgba(234,88,12,.35);transition:transform .15s,box-shadow .15s}
+.rfbtn:hover{transform:translateY(-1px);box-shadow:0 0 0 4px rgba(245,158,11,.35),0 8px 20px rgba(234,88,12,.45)}
+.rfbtn:disabled{opacity:.85;cursor:progress}
+.rfbtn .rfi{display:inline-block;font-size:17px;line-height:1}
+.rfbtn.spin .rfi{animation:rfspin .8s linear infinite}
+@keyframes rfspin{to{transform:rotate(360deg)}}
+.rfauto{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#4b2a7b;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.rfauto input{accent-color:#ea580c;width:16px;height:16px;margin:0}
+.rfbox.auto .rfauto{background:#ea580c;color:#fff;border-color:#ea580c}
+.rfbox.auto .rfbtn{animation:rfpulse 2s ease-in-out infinite}
+@keyframes rfpulse{50%{box-shadow:0 0 0 7px rgba(245,158,11,.18),0 6px 16px rgba(234,88,12,.35)}}
+.rfat{font-size:11.5px;color:#6b7280;white-space:nowrap}
+html[data-theme="dark"] .rfauto{background:#2a1a0e;color:#fed7aa;border-color:#7c2d12}
+html[data-theme="dark"] .rfat{color:#a1a1aa}
+@media print{.rfbox{display:none}}
 </style>
