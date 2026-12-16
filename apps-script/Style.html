@@ -650,4 +650,20 @@ html[data-theme="dark"] .modal .form-actions .btn-ghost{color:#e9d5ff;border-col
 html[data-theme="dark"] .attpick{background:transparent;color:#e9d5ff;border-color:#6d28d9}
 html[data-theme="dark"] .attchip,html[data-theme="dark"] .attcard{background:#1e1b2e;border-color:#3b3360}
 html[data-theme="dark"] .attcard a{background:#151225}
+/* v8.8: captions + uploader */
+.attchip{align-items:flex-start;max-width:340px;flex:1 1 280px}
+.attchip .cbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.attchip .crow{display:flex;gap:6px;align-items:center;min-width:0}
+.attchip input.cap{width:100%;border:1px solid #e5e0f5;border-radius:7px;padding:5px 7px;font:inherit;font-size:12px}
+.attgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.attcard .capt{font-size:12.5px;line-height:1.5;color:#1f1640;background:#f6f3ff;border-radius:7px;padding:5px 7px;margin-bottom:3px;white-space:pre-wrap;word-break:break-word}
+.attcard .upby{font-size:11px;color:#4b2a7b}
+.attcard .upby b{font-weight:600;word-break:break-all}
+.attcard .linkbtn{background:none;border:0;color:#6d28d9;cursor:pointer;font:inherit;font-size:11.5px;padding:2px 0;text-align:start}
+.attcard .capedit textarea{width:100%;min-height:54px;border:1px solid #c4b5fd;border-radius:7px;font:inherit;font-size:12px;padding:5px}
+.attcard .capedit div{display:flex;gap:6px;margin-top:4px}.attcard .capedit .btn{padding:4px 10px;font-size:12px}
+.attadd{min-height:180px}
+html[data-theme="dark"] .attcard .capt{background:#2a2442;color:#ede9fe}
+html[data-theme="dark"] .attcard .upby{color:#c4b5fd}
+html[data-theme="dark"] .attchip input.cap{background:#151225;border-color:#3b3360;color:#ede9fe}
 </style>

@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '8.7';
+var APP_VERSION = '8.8';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -506,7 +506,7 @@ var TK_ATT_MAX_BYTES = 25 * 1024 * 1024, TK_ATT_MAX_FILES = 15;
 function tkAttFolder_(){ return sgFolder_('RDT_TK_ATT_FOLDER_ID','Digital Rooms Platform — Ticket attachments'); }
 function tkAtts_(t){ try { var a=JSON.parse(t.Attachments||'[]'); return Array.isArray(a)?a:[]; } catch(e){ return []; } }
 function tkAttCanSee_(email,t){ return sgCanSee_(email,t); }
-function uploadTicketAttachmentSvc(ticketId, filename, mimeType, dataBase64){
+function uploadTicketAttachmentSvc(ticketId, filename, mimeType, dataBase64, caption){
   var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
   mimeType = String(mimeType||'');
   if(!/^(image|video)\//.test(mimeType)) return { ok:false, error:'attType' };
@@ -522,9 +522,11 @@ function uploadTicketAttachmentSvc(ticketId, filename, mimeType, dataBase64){
     var name = String(filename||'file').replace(/[\\/:*?"<>|]+/g,'_').slice(0,120);
     var file = tkAttFolder_().createFile(Utilities.newBlob(bytes, mimeType, ticketId+'_'+name));
     try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
-    list.push({ id:file.getId(), name:name, mime:mimeType, size:bytes.length, by:email, at:nowStr_() });
+    var cap = String(caption||'').trim().slice(0,300);   // v8.8: caption under the photo / video
+    list.push({ id:file.getId(), name:name, mime:mimeType, size:bytes.length, by:email, at:nowStr_(), caption:cap });
+    try { if(cap) file.setDescription(cap); } catch(e) {}
     t.Attachments = JSON.stringify(list);
-    hist_(t, email, 'إرفاق '+(/^video/.test(mimeType)?'فيديو':'صورة'), name);
+    hist_(t, email, 'إرفاق '+(/^video/.test(mimeType)?'فيديو':'صورة'), name+(cap?' — '+cap:''));
     t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
     return { ok:true, ticketId:ticketId, attachments:list };
   } finally { lock.releaseLock(); }
@@ -542,5 +544,24 @@ function deleteTicketAttachmentSvc(ticketId, fileId){
     t.Attachments = JSON.stringify(list.filter(function(x){ return x.id!==fileId; }));
     hist_(t, email, 'حذف مرفق', a.name); t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
     return { ok:true, ticketId:ticketId, attachments:tkAtts_(t) };
+  } finally { lock.releaseLock(); }
+}
+
+/** v8.8: add / edit the caption under an attachment (its uploader or an admin). */
+function setTicketAttachmentCaptionSvc(ticketId, fileId, caption){
+  var email = currentUser_(); if(!email) return { ok:false, error:'unauthorized' };
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var t = readTickets_().filter(function(x){ return x.TicketID===ticketId; })[0];
+    if(!t) return { ok:false, error:'notfound' };
+    var list = tkAtts_(t), a = list.filter(function(x){ return x.id===fileId; })[0];
+    if(!a) return { ok:false, error:'notfound' };
+    if(String(a.by).toLowerCase()!==email && !can_(email,'users')) return { ok:false, error:'forbidden' };
+    a.caption = String(caption||'').trim().slice(0,300); a.captionBy = email; a.captionAt = nowStr_();
+    try { DriveApp.getFileById(fileId).setDescription(a.caption); } catch(e) {}
+    t.Attachments = JSON.stringify(list);
+    hist_(t, email, 'تعليق على مرفق', a.name+(a.caption?' — '+a.caption:''));
+    t.UpdatedAt = nowStr_(); t.UpdatedBy = email; writeTicket_(t);
+    return { ok:true, ticketId:ticketId, attachments:list };
   } finally { lock.releaseLock(); }
 }
