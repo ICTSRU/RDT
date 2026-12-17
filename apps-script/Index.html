@@ -40,19 +40,24 @@
       <p>استعراض القاعات وتجهيزاتها التقنية — قاعات المحاضرات · الاختبار · الدراسية · الفصول · الاجتماعات</p>
     </div>
     <div class="who">
-      <div id="who-email">—</div>
-      <div id="who-role" class="rolechip"></div>
-      <button type="button" class="btn betabtn" id="betaBtn" title="تجربة مؤقتة لتصميم البديل 3 (ذكي وبديهي)">✨ الواجهة الجديدة <small>تجريبي</small></button>
-      <button type="button" class="btn sumbtn" id="sumBtn" title="صفحة مختصرة: القاعات والبلاغات والمهام ونقل الأجهزة في شاشة واحدة">⚡ الملخص</button>
-      <button type="button" class="btn btn-ghost tgl" id="langBtn" title="Language / اللغة">English</button>
-      <button type="button" class="btn btn-ghost tgl" id="themeBtn" title="Dark mode / الوضع الداكن">🌙</button>
-      <button type="button" class="btn btn-ghost" id="sigBtn">✍ توقيعي الإلكتروني</button>
-      <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
-      <!-- v9.9: refresh moved into the header, under «الملخص» -->
+      <!-- v10.4: tidy top bar — account line, then two button groups, then refresh -->
+      <div class="wholine"><span id="who-role" class="rolechip"></span><span id="who-email" dir="ltr">—</span></div>
+      <div class="whobar">
+        <div class="hgrp hmain">
+          <button type="button" class="btn sumbtn" id="sumBtn" title="صفحة مختصرة: القاعات والبلاغات والمهام ونقل الأجهزة في شاشة واحدة">⚡ الملخص</button>
+          <button type="button" class="btn betabtn" id="betaBtn" title="تجربة مؤقتة لتصميم البديل 3 (ذكي وبديهي)">✨ الواجهة الجديدة <small>تجريبي</small></button>
+        </div>
+        <div class="hgrp hutil">
+          <button type="button" class="btn btn-ghost" id="sigBtn">✍ توقيعي الإلكتروني</button>
+          <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
+          <button type="button" class="btn btn-ghost tgl" id="langBtn" title="Language / اللغة">English</button>
+          <button type="button" class="btn btn-ghost tgl" id="themeBtn" title="Dark mode / الوضع الداكن" aria-label="الوضع الداكن">🌙</button>
+        </div>
+      </div>
       <div class="rfbox inhead" id="rfBox">
-        <button type="button" class="rfbtn" id="rfBtn" title="تحديث البيانات الآن"><span class="rfi" aria-hidden="true">⟳</span> تحديث</button>
-        <label class="rfauto" title="تحديث تلقائي كل دقيقة"><input type="checkbox" id="rfAuto"> تلقائي كل دقيقة</label>
         <span class="rfat" id="rfAt"></span>
+        <label class="rfauto" title="تحديث تلقائي كل دقيقة"><input type="checkbox" id="rfAuto"> تلقائي كل دقيقة</label>
+        <button type="button" class="rfbtn" id="rfBtn" title="تحديث البيانات الآن"><span class="rfi" aria-hidden="true">⟳</span> تحديث</button>
       </div>
     </div>
   </div>
@@ -133,7 +138,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v10.3</span>
+    <span class="vbadge">Digital Rooms Platform · v10.4</span>
   </div>
 </footer>
 
