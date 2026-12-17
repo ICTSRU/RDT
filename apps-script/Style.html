@@ -690,4 +690,34 @@ html[data-theme="dark"] .tklock{background:#2a1f0a;color:#fde68a;border-color:#b
 /* v9.3: signer note */
 .sgslot .sgnote{font-size:12.5px;background:#f6f3ff;border-inline-start:3px solid #6d28d9;border-radius:6px;padding:4px 8px;margin:4px 0;white-space:pre-wrap;word-break:break-word}
 html[data-theme="dark"] .sgslot .sgnote{background:#2a2442;color:#ede9fe}
+/* v9.4: ⚡ الملخص */
+.sumbtn{background:linear-gradient(135deg,#facc15,#f59e0b)!important;color:#3b0764!important;border:0!important;font-weight:800;box-shadow:0 0 0 2px rgba(250,204,21,.35)}
+.sumbtn:hover{filter:brightness(1.05)} .sumbtn.on{background:#fff!important;color:#4b2a7b!important;box-shadow:0 0 0 3px #facc15}
+.sm-page{display:flex;flex-direction:column;gap:12px}
+.smhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.smhead h2{margin:0;font-size:20px;color:#3b0764}
+.smchips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.smchip{display:flex;align-items:center;gap:8px;border:1px solid #e5e0f5;background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;font:inherit;text-align:start}
+.smchip:hover{border-color:#a78bfa;background:#faf8ff}.smchip .i{font-size:16px}.smchip .l{flex:1;font-size:12.5px;color:#5b5675}.smchip b{font-size:18px;color:#3b0764}
+.smgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.smcard{background:#fff;border:1px solid #e5e0f5;border-top:4px solid var(--smc);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.sm-tk{--smc:#ea580c}.sm-task{--smc:#2563eb}.sm-tr{--smc:#0d9488}
+.smcard header{display:flex;align-items:center;justify-content:space-between}.smcard h3{margin:0;font-size:15.5px}
+.smgo{background:none;border:0;color:var(--smc);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer}
+.smnums{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
+.smnums>div{background:#f8f7fc;border-radius:9px;padding:5px 6px;text-align:center}.smnums b{display:block;font-size:18px;color:#1f1640}.smnums span{font-size:11px;color:#6b6585}
+.smnums .warn{background:#fef2f2}.smnums .warn b{color:#dc2626}.smnums .sig{background:#eef2ff}.smnums .sig b{color:#4338ca}
+.smbar{display:flex;height:8px;border-radius:6px;overflow:hidden;background:#eee}.smbar.empty{opacity:.5}
+.smbar span,.smleg i{background:#9ca3af}.smbar .s-new,.smleg i.s-new{background:#3b82f6}.smbar .s-prog,.smleg i.s-prog{background:#f59e0b}.smbar .s-test,.smleg i.s-test{background:#8b5cf6}.smbar .s-hold,.smleg i.s-hold{background:#6b7280}.smbar .s-closed,.smleg i.s-closed{background:#16a34a}
+.smleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#6b6585}.smleg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-inline-end:4px}
+.smlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.smlist li{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px dashed #ece9f5;font-size:12.5px;cursor:pointer;border-radius:6px}
+.smlist li:hover,.smlist li:focus{background:#faf8ff;outline:none}.smlist li.none{display:block;color:#16a34a;cursor:default;text-align:center}
+.smlist .id{font-weight:700;color:var(--smc);font-size:11.5px}.smlist .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.smlist .rm{color:#6b6585;font-size:11px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.smlist .ag{color:#9ca3af;font-size:11px;white-space:nowrap}
+.smlist .tkpill{font-size:10.5px;padding:1px 7px}
+.smnew{align-self:flex-start;background:var(--smc);color:#fff;border:0;border-radius:9px;padding:6px 12px;font:inherit;font-weight:700;font-size:12.5px;cursor:pointer}
+@media (max-width:1100px){.smgrid{grid-template-columns:1fr 1fr}}
+@media (max-width:720px){.smgrid{grid-template-columns:1fr}.smchips{grid-template-columns:repeat(2,1fr)}}
+html[data-theme="dark"] .smchip,html[data-theme="dark"] .smcard{background:#1e1b2e;border-color:#3b3360}
+html[data-theme="dark"] .smnums>div{background:#151225}html[data-theme="dark"] .smnums b,html[data-theme="dark"] .smchip b,html[data-theme="dark"] .smhead h2{color:#ede9fe}
+html[data-theme="dark"] .smlist li{border-color:#2c2648}html[data-theme="dark"] .smlist li:hover{background:#2a2442}
 </style>
