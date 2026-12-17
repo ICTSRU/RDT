@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '9.9';
+var APP_VERSION = '10.0';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -27,11 +27,14 @@ var CRED_COLS = ['RoomID','DeviceID','UserName','Password','UpdatedBy','UpdatedA
 var PLATFORM  = 'Rooms Digital Twin';
 
 // ---- web entry: serve the app ------------------------------
+var RDT_FAVICON = 'https://raw.githubusercontent.com/ICTSRU/RDT/main/assets/logos/rdt-icon-32.png';   // v10.0
 function doGet(){
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  var out = HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('منصة القاعات الرقمية')
     .addMetaTag('viewport','width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  try { out.setFaviconUrl(RDT_FAVICON); } catch(e) {}   // the tab icon never blocks the page
+  return out;
 }
 function include(name){ return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 function cfgForClient(){ return { LOGO_BASE: LOGO_BASE, VERSION: APP_VERSION, DOMAIN: ALLOWED_DOMAIN }; }
