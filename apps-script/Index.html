@@ -48,6 +48,12 @@
       <button type="button" class="btn btn-ghost tgl" id="themeBtn" title="Dark mode / الوضع الداكن">🌙</button>
       <button type="button" class="btn btn-ghost" id="sigBtn">✍ توقيعي الإلكتروني</button>
       <button type="button" class="btn btn-ghost hidden" id="usersBtn">لوحة الصلاحيات</button>
+      <!-- v9.9: refresh moved into the header, under «الملخص» -->
+      <div class="rfbox inhead" id="rfBox">
+        <button type="button" class="rfbtn" id="rfBtn" title="تحديث البيانات الآن"><span class="rfi" aria-hidden="true">⟳</span> تحديث</button>
+        <label class="rfauto" title="تحديث تلقائي كل دقيقة"><input type="checkbox" id="rfAuto"> تلقائي كل دقيقة</label>
+        <span class="rfat" id="rfAt"></span>
+      </div>
     </div>
   </div>
 </header>
@@ -78,11 +84,6 @@
       <button type="button" class="vbtn vbtn-tr" data-view="transfers" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>
         نقل الأجهزة <span class="vcount hidden" id="trBadge"></span></button>
-    </div>
-    <div class="rfbox" id="rfBox">
-      <button type="button" class="rfbtn" id="rfBtn" title="تحديث البيانات الآن"><span class="rfi" aria-hidden="true">⟳</span> تحديث</button>
-      <label class="rfauto" title="تحديث تلقائي كل دقيقة"><input type="checkbox" id="rfAuto"> تلقائي كل دقيقة</label>
-      <span class="rfat" id="rfAt"></span>
     </div>
     <label class="sortlbl">ترتيب حسب
       <select id="fSort">
@@ -132,7 +133,7 @@
   <div class="wrap">
     <a class="itoc" id="itoc-link" href="https://ictsru.github.io/ITOC/#forms" target="_blank" rel="noopener"><img id="logo-itoc" src="" alt="ITOC"></a>
     <div class="mid">جميع الحقوق محفوظة — جامعة سليمان الراجحي · الإدارة التنفيذية للاتصالات وتقنية المعلومات</div>
-    <span class="vbadge">Digital Rooms Platform · v9.8</span>
+    <span class="vbadge">Digital Rooms Platform · v9.9</span>
   </div>
 </footer>
 
