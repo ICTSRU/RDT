@@ -720,4 +720,9 @@ html[data-theme="dark"] .sgslot .sgnote{background:#2a2442;color:#ede9fe}
 html[data-theme="dark"] .smchip,html[data-theme="dark"] .smcard{background:#1e1b2e;border-color:#3b3360}
 html[data-theme="dark"] .smnums>div{background:#151225}html[data-theme="dark"] .smnums b,html[data-theme="dark"] .smchip b,html[data-theme="dark"] .smhead h2{color:#ede9fe}
 html[data-theme="dark"] .smlist li{border-color:#2c2648}html[data-theme="dark"] .smlist li:hover{background:#2a2442}
+/* v9.5: clickable summary numbers */
+.smnums .smn{border:1px solid transparent;background:#f8f7fc;border-radius:9px;padding:5px 6px;text-align:center;cursor:pointer;font:inherit;transition:border-color .15s,transform .15s}
+.smnums .smn:hover{border-color:var(--smc);transform:translateY(-1px)}.smnums .smn b{display:block;font-size:18px;color:#1f1640}.smnums .smn span{font-size:11px;color:#6b6585}
+.smnums .smn.warn{background:#fef2f2}.smnums .smn.warn b{color:#dc2626}.smnums .smn.sig{background:#eef2ff}.smnums .smn.sig b{color:#4338ca}
+html[data-theme="dark"] .smnums .smn{background:#151225}html[data-theme="dark"] .smnums .smn b{color:#ede9fe}
 </style>
