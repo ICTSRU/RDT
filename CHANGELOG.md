@@ -10,7 +10,7 @@ Semantic single-decimal versioning (… 1.9 → 2.0).
   - **📘 خطوات سريعة** (7 بطاقات): البحث عن قاعة · فتح القاعة · الإبلاغ عن عطل · متابعة البلاغ · المهام ونقل الأجهزة · التوقيع الإلكتروني · الملخص والتحديث.
   - رابط الدعم الفني av@sr.edu.sa.
   - يتوقف الفيديو تلقائياً عند إغلاق النافذة. مترجمة بالكامل للإنجليزية ومتوافقة مع الوضع الداكن والجوال.
-- ملفات جديدة: `assets/video/rdt-guide.mp4` و`assets/video/rdt-guide-poster.jpg` (تُعرض من raw.githubusercontent مع jsDelivr كمصدر احتياطي).
+- ملفات جديدة: `assets/video/rdt-guide.mp4` و`assets/video/rdt-guide-poster.jpg` (تُعرض من jsDelivr مع raw.githubusercontent كمصدر احتياطي).
 
 ## v10.4 — 2026-12-17
 - تنسيق الشريط العلوي:
