@@ -110,6 +110,7 @@ function ticketNotifyCron(){
   var lock=LockService.getScriptLock(); if(!lock.tryLock(30000)) return;
   try {
     readTickets_().forEach(function(t){
+      if(tkVoid_(t.Status)) return;   // v10.7: cancelled / closed requests get no reminders
       if(tkIsTask_(t)){ if(ntTaskSignCron_(t)) writeTicket_(t); return; }   // tasks: only the Task Report signature reminders
       var f=ntFlags_(t), changed=false, closed=tkClosed_(t.Status), age=ntHoursSince_(t.CreatedAt);
       if(!closed && age>=NOTIFY.remindHours && !f.remind24){
@@ -159,6 +160,7 @@ function remindTicketSvc(id){
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var t=readTickets_().filter(function(x){ return x.TicketID===id; })[0]; if(!t) return { ok:false, error:'notfound' };
+    if(tkVoid_(t.Status)) return { ok:false, error:'closed' };   // v10.7
     var to=tkIsTask_(t) ? [tkAssignee_(t)] : NOTIFY.manualRemind;
     var f=ntFlags_(t), n=(Number(f.manualCount)||0)+1, age=Math.floor(ntHoursSince_(t.CreatedAt));
     var ok=ntMail_(to, '['+t.TicketID+'] تذكير رقم '+n+' · Reminder #'+n+' — '+t.Title,

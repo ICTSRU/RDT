@@ -44,8 +44,10 @@ function sgFixed_(){
 /* v8.5: Task Report signature slots. Executed By = the task's assignee, Task Owner = its creator;
    the DSSC and Operation managers are the same fixed signers as the Service Report. */
 var SG_TASK_ROLES = { exec:'Executed By (Assigned To)', owner:'Task Owner (Created By)', dssc:'SRU DSSC Manager', ops:'SRU Operation Manager' };
-function sgRolesFor_(t){ return tkIsTask_(t) ? SG_TASK_ROLES : SG_ROLES; }
+var SG_VOID_ROLES = { canc:'Cancelled / Closed By' };   // v10.7: a cancelled / closed request needs only the signature of whoever did it
+function sgRolesFor_(t){ return tkVoid_(t.Status) ? SG_VOID_ROLES : tkIsTask_(t) ? SG_TASK_ROLES : SG_ROLES; }
 function sgSignerOf_(role,t){
+  if(role==='canc') return tkVoid_(t.Status) ? sgNorm_(t.ClosedBy) : '';
   if(tkIsTask_(t)){ if(role==='exec') return sgNorm_(tkAssignee_(t)); if(role==='owner') return sgNorm_(t.Reporter); }
   var v=sgFixed_()[role]; return v==='reporter' ? sgNorm_(t.Reporter) : sgNorm_(v); }
 function sgIsFixedSigner_(email){ email=sgNorm_(email); var m=sgFixed_(); return Object.keys(m).some(function(k){ return m[k]!=='reporter' && sgNorm_(m[k])===email; }); }
@@ -199,7 +201,7 @@ function signTicketSvc(ticketId,role,signerId,tag,img,note){ return sgWrap_(func
     var who=sgSignerOf_(role,t);
     if(!who) throw new Error('لا يوجد موقّع محدد لخانة «'+R[role]+'»');
     if(sgNorm_(email)!==who) throw new Error('خانة «'+R[role]+'» مخصّصة لتوقيع '+who);
-    if(!tkClosed_(t.Status)) throw new Error(task?'يُوقَّع تقرير المهمة بعد «تم الإنجاز» فقط':'يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
+    if(!tkClosed_(t.Status) && !tkVoid_(t.Status)) throw new Error(task?'يُوقَّع تقرير المهمة بعد «تم الإنجاز» فقط':'يُوقَّع تقرير الخدمة بعد «تم الإصلاح» فقط');
     var s=sgSigs_(t); if(s[role]) throw new Error('هذه الخانة موقّعة مسبقًا');
     var r=sgMine_(email,signerId), pic=sgImg_(img), v=sgVerify_(r,tag), h=sgTicketHash_(t);
     sgLog_(email,{action:'sign',ticket:ticketId,role:role,signerId:r.id,signerName:r.name,docHash:h,result:v.ok?'success':(v.locked?'locked':'failed')});
