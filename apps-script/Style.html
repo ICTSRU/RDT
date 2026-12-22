@@ -789,4 +789,22 @@ html[data-theme="dark"] .sgc.wait{background:#2a2442;color:#c4b5fd}html[data-the
 .rfbox.inhead .rfauto{height:34px;box-sizing:border-box;border-radius:10px}
 @media (min-width:1100px){.appheader .who{flex:0 0 auto}.whobar{flex-wrap:nowrap}.hgrp{flex-wrap:nowrap}}
 @media (max-width:820px){.appheader .wrap{flex-wrap:wrap}.appheader .wrap>div:nth-child(2){flex:1 1 200px;min-width:0}.appheader .who{align-items:stretch;width:100%;margin:6px 0 0}.wholine,.whobar,.rfbox.inhead{justify-content:flex-start}.hgrp.hutil{border:0;padding:0}}
+/* v10.5 help menu */
+.helpbtn{font-weight:700}
+.hlp{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start}
+.hlpvid{background:#0b0b1a;border-radius:14px;overflow:hidden;aspect-ratio:16/9;position:relative}
+.hlpvid video{width:100%;height:100%;display:block;background:#0b0b1a}
+.hlperr{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.75);color:#fff;padding:10px;text-align:center;font-size:13px}.hlperr a{color:#ffd166}
+.hlph{font-weight:800;color:var(--purple,#4b1d8f);font-size:15px;margin-bottom:4px}
+.hlpch{display:flex;flex-direction:column;gap:4px;margin:8px 0 10px;max-height:330px;overflow:auto}
+.hlpc{display:flex;gap:8px;align-items:center;text-align:start;border:1px solid var(--line,#e5e0f0);background:var(--card,#fff);color:inherit;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;cursor:pointer}
+.hlpc:hover{border-color:#7c4dff}.hlpc.on{background:#efe7ff;border-color:#7c4dff;font-weight:700}
+.hlpt{font-family:ui-monospace,monospace;font-size:12px;background:#4b1d8f;color:#fff;border-radius:6px;padding:1px 6px;flex:0 0 auto}
+.hlpopen{width:100%;justify-content:center;text-decoration:none;box-sizing:border-box}
+.hlpsteps{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:8px}
+.hlps{display:flex;gap:10px;border:1px solid var(--line,#e5e0f0);border-radius:12px;padding:10px;background:var(--card,#fff)}
+.hlpn{font-size:22px;line-height:1}
+.hlpfoot{margin-top:14px;text-align:center}
+[data-theme="dark"] .hlpc.on{background:#2a2050}[data-theme="dark"] .hlph{color:#c9b6ff}
+@media (max-width:820px){.hlp{grid-template-columns:1fr}.hlpch{max-height:none}}
 </style>
