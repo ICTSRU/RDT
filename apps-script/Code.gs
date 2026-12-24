@@ -14,7 +14,7 @@ var ALLOWED_DOMAIN  = 'sr.edu.sa';
 var SHEET_ID        = '1wxe--_wSBtwwZsjUMYLNqAs0JhqUJIgzgNdpRMSZKbs';
 var PHOTO_FOLDER_ID = '17_syqcbSD47oQYiluI5sUUT4wiCRQD9q';
 var ADMIN_EMAILS    = ['m.elmahdy@sr.edu.sa', 'av@sr.edu.sa'];
-var APP_VERSION = '10.7';
+var APP_VERSION = '10.8';
 // Logos are loaded from GitHub (image loads are not CORS-restricted):
 var LOGO_BASE       = 'https://ictsru.github.io/RDT/assets/logos/';
 // ==============================================================
@@ -512,6 +512,7 @@ function updateTicketSvc(id, action, value, note){
   } else return { ok:false, error:'action' };
   t.UpdatedAt = nowStr_(); t.UpdatedBy = email;
   if(action === 'close'){ try { if(tkIsTask_(t)) ntOnTaskDone_(t); else ntOnFixed_(t); } catch(e) {} }   // v8.5: tasks → Task Report signature request
+  if(action === 'close' || action === 'cancel' || action === 'adminclose'){ try { ntOnSolvedCopy_(t); } catch(e) {} }   // v10.8: copy group → «issue resolved» / cancelled notice
   if(action === 'reopen' && tkIsTask_(t)){ try { var nf=JSON.parse(t.Notified||'{}'); delete nf.taskDone; delete nf.signRemindN; delete nf.signRemindAt; t.Notified=JSON.stringify(nf); } catch(e) {} }
   if(action === 'assign' && tkIsTask_(t) && tkAssignee_(t) && tkAssignee_(t) !== prevAsg){ try { ntOnTaskAssigned_(t, email); } catch(e) {} }
   writeTicket_(t);
